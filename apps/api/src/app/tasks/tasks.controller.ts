@@ -1,7 +1,8 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
@@ -31,5 +32,12 @@ export class TasksController {
     request: CreateTaskRequest,
   ): Promise<Task> {
     return this.tasksService.create(request);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all tasks' })
+  @ApiOkResponse({ standardSchema: TaskSchema.array() })
+  findAll(): Promise<Task[]> {
+    return this.tasksService.findAll();
   }
 }

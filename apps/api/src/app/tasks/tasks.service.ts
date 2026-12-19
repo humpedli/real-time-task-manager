@@ -23,6 +23,16 @@ export class TasksService {
     return this.toTask(savedEntity);
   }
 
+  async findAll(): Promise<Task[]> {
+    const entities = await this.taskRepository.find({
+      order: {
+        id: 'DESC',
+      },
+    });
+
+    return entities.map((entity) => this.toTask(entity));
+  }
+
   private toTask(entity: TaskEntity): Task {
     return {
       id: entity.id,
