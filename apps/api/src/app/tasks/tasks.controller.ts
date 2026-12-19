@@ -1,8 +1,20 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -11,6 +23,8 @@ import {
 import {
   type CreateTaskRequest,
   CreateTaskSchema,
+  DeleteTaskQuery,
+  DeleteTaskQuerySchema,
   type Task,
   TaskParams,
   TaskParamsSchema,
@@ -67,5 +81,29 @@ export class TasksController {
     @Body({ schema: UpdateTaskSchema }) request: UpdateTaskRequest,
   ): Promise<Task> {
     return this.tasksService.update(params.id, request);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a task' })
+  @ApiNoContentResponse({
+    description: 'Task successfully deleted',
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid task ID or version',
+    standardSchema: ValidationErrorSchema,
+  })
+  @ApiNotFoundResponse({
+    description: 'Task not found',
+  })
+  @ApiConflictResponse({
+    description: 'Task has been modified by another user',
+    standardSchema: TaskVersionConflictSchema,
+  })
+  remove(
+    @Param({ schema: TaskParamsSchema }) params: TaskParams,
+    @Query({ schema: DeleteTaskQuerySchema }) query: DeleteTaskQuery,
+  ): Promise<void> {
+    return this.tasksService.remove(params.id, query.version);
   }
 }

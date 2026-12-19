@@ -15,6 +15,21 @@ describe('TasksService', () => {
     find: vi.fn(),
     update: vi.fn(),
     findOneBy: vi.fn(),
+    delete: vi.fn(),
+  };
+
+  const request = {
+    title: 'My task',
+    description: 'My description',
+    status: TaskStatus.TODO,
+  };
+
+  const savedEntity: TaskEntity = {
+    ...request,
+    id: 1,
+    version: 1,
+    createdAt: new Date('2026-12-19T10:00:00.000Z'),
+    updatedAt: new Date('2026-12-19T10:00:00.000Z'),
   };
 
   beforeEach(async () => {
@@ -32,20 +47,6 @@ describe('TasksService', () => {
 
     service = module.get(TasksService);
   });
-
-  const request = {
-    title: 'My task',
-    description: 'My description',
-    status: TaskStatus.TODO,
-  };
-
-  const savedEntity: TaskEntity = {
-    ...request,
-    id: 1,
-    version: 1,
-    createdAt: new Date('2026-12-19T10:00:00.000Z'),
-    updatedAt: new Date('2026-12-19T10:00:00.000Z'),
-  };
 
   describe('findAll', () => {
     it('should return an empty array when no tasks exist', async () => {
@@ -208,6 +209,65 @@ describe('TasksService', () => {
       repository.findOneBy.mockResolvedValue(null);
 
       await expect(service.update(1, updateRequest)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('remove', () => {
+    it('should delete a task using its ID and version', async () => {
+      repository.delete.mockResolvedValue({
+        affected: 1,
+      });
+
+      await service.remove(1, 3);
+
+      expect(repository.delete).toHaveBeenCalledExactlyOnceWith({
+        id: 1,
+        version: 3,
+      });
+
+      expect(repository.findOneBy).not.toHaveBeenCalled();
+    });
+
+    it('should throw ConflictException when the version is outdated', async () => {
+      repository.delete.mockResolvedValue({
+        affected: 0,
+      });
+
+      repository.findOneBy.mockResolvedValue({
+        ...savedEntity,
+        version: 2,
+      });
+
+      const remove = service.remove(1, 1);
+
+      await expect(remove).rejects.toBeInstanceOf(ConflictException);
+
+      await expect(remove).rejects.toMatchObject({
+        response: {
+          statusCode: 409,
+          code: 'TASK_VERSION_CONFLICT',
+          currentTask: {
+            id: 1,
+            version: 2,
+          },
+        },
+      });
+
+      expect(repository.findOneBy).toHaveBeenCalledExactlyOnceWith({
+        id: 1,
+      });
+    });
+
+    it('should throw NotFoundException when the task does not exist', async () => {
+      repository.delete.mockResolvedValue({
+        affected: 0,
+      });
+
+      repository.findOneBy.mockResolvedValue(null);
+
+      await expect(service.remove(1, 1)).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });

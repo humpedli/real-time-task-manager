@@ -30,6 +30,17 @@ describe('TasksController', () => {
     create: vi.fn(),
     findAll: vi.fn(),
     update: vi.fn(),
+    remove: vi.fn(),
+  };
+
+  const updatedTask: Task = {
+    id: 1,
+    title: 'My task',
+    description: 'My description',
+    status: TaskStatus.IN_PROGRESS,
+    version: 2,
+    createdAt: '2026-12-19T10:00:00.000Z',
+    updatedAt: '2026-12-19T11:00:00.000Z',
   };
 
   beforeAll(async () => {
@@ -229,16 +240,6 @@ describe('TasksController', () => {
   });
 
   describe('PATCH /api/tasks/:id', () => {
-    const updatedTask: Task = {
-      id: 1,
-      title: 'My task',
-      description: 'My description',
-      status: TaskStatus.IN_PROGRESS,
-      version: 2,
-      createdAt: '2026-12-19T10:00:00.000Z',
-      updatedAt: '2026-12-19T11:00:00.000Z',
-    };
-
     const validRequest = {
       status: TaskStatus.IN_PROGRESS,
       version: 1,
@@ -379,6 +380,109 @@ describe('TasksController', () => {
       );
 
       const response = await patchTask(1, validRequest);
+
+      expect(response.status).toBe(409);
+
+      const body = TaskVersionConflictSchema.parse(await response.json());
+
+      expect(body.currentTask).toEqual(updatedTask);
+    });
+  });
+
+  describe('DELETE /api/tasks/:id', () => {
+    function deleteTask(id: number | string, version?: number | string) {
+      const endpoint = new URL(`${url}/${id}`);
+
+      if (version !== undefined) {
+        endpoint.searchParams.set('version', String(version));
+      }
+
+      return fetch(endpoint, {
+        method: 'DELETE',
+      });
+    }
+
+    it('should delete a task and return 204 with no content', async () => {
+      tasksService.remove.mockResolvedValue(undefined);
+
+      const response = await deleteTask(1, 3);
+
+      expect(response.status).toBe(204);
+      expect(await response.text()).toBe('');
+
+      expect(tasksService.remove).toHaveBeenCalledExactlyOnceWith(1, 3);
+    });
+
+    it('should reject an invalid task ID', async () => {
+      const response = await deleteTask('abc', 1);
+
+      expect(response.status).toBe(400);
+
+      expect(await response.json()).toMatchObject({
+        statusCode: 400,
+        errors: expect.arrayContaining([
+          {
+            field: 'id',
+            message: expect.any(String),
+          },
+        ]),
+      });
+
+      expect(tasksService.remove).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: 'missing', version: undefined },
+      { name: 'empty', version: '' },
+      { name: 'zero', version: 0 },
+      { name: 'negative', version: -1 },
+      { name: 'decimal', version: 1.5 },
+      { name: 'non-numeric', version: 'abc' },
+      { name: 'out-of-range', version: 2147483648 },
+    ])('should reject a $name version', async ({ version }) => {
+      const response = await deleteTask(1, version);
+
+      expect(response.status).toBe(400);
+
+      expect(await response.json()).toMatchObject({
+        statusCode: 400,
+        errors: expect.arrayContaining([
+          {
+            field: 'version',
+            message: expect.any(String),
+          },
+        ]),
+      });
+
+      expect(tasksService.remove).not.toHaveBeenCalled();
+    });
+
+    it('should return 404 when the task does not exist', async () => {
+      tasksService.remove.mockRejectedValue(
+        new NotFoundException('Task with ID 999 not found.'),
+      );
+
+      const response = await deleteTask(999, 1);
+
+      expect(response.status).toBe(404);
+
+      expect(await response.json()).toMatchObject({
+        statusCode: 404,
+      });
+    });
+
+    it('should return 409 with the current task on version conflict', async () => {
+      tasksService.remove.mockRejectedValue(
+        new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          message: 'This task has been modified by another user.',
+          code: 'TASK_VERSION_CONFLICT',
+          currentTask: updatedTask,
+        }),
+      );
+
+      const response = await deleteTask(1, 1);
 
       expect(response.status).toBe(409);
 

@@ -70,6 +70,17 @@ export class TasksService {
     return this.toTask(updatedTask);
   }
 
+  async remove(id: number, version: number): Promise<void> {
+    const result = await this.taskRepository.delete({
+      id,
+      version,
+    });
+
+    if (result.affected === 0) {
+      return this.handleVersionConflict(id);
+    }
+  }
+
   private toTask(entity: TaskEntity): Task {
     return {
       id: entity.id,
