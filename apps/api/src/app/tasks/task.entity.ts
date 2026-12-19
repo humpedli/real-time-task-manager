@@ -6,7 +6,6 @@ import {
   UpdateDateColumn,
   VersionColumn,
 } from 'typeorm';
-
 import { TaskConstraints, TaskStatus } from '@task-manager/contracts';
 
 @Entity('tasks')
