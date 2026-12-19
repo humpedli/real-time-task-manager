@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { CreateTaskSchema } from './create-task.schema';
+import { PositiveIntSchema } from './positive-int.schema';
 
 export const UpdateTaskSchema = CreateTaskSchema.partial()
   .extend({
-    version: z.number().int().positive(),
+    version: PositiveIntSchema,
   })
   .refine(
     ({ title, description, status }) =>

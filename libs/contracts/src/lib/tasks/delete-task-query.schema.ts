@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PositiveIntParamSchema } from './positive-int-param.schema';
+import { PositiveIntParamSchema } from './positive-int.schema';
 
 export const DeleteTaskQuerySchema = z.strictObject({
   version: PositiveIntParamSchema,
