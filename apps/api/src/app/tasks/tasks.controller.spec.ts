@@ -20,6 +20,7 @@ import {
   Task,
   TaskStatus,
   TaskVersionConflictSchema,
+  ValidationErrorSchema,
 } from '@task-manager/contracts';
 
 describe('TasksController', () => {
@@ -27,10 +28,10 @@ describe('TasksController', () => {
   let url: string;
 
   const tasksService = {
-    create: vi.fn(),
-    findAll: vi.fn(),
-    update: vi.fn(),
-    remove: vi.fn(),
+    create: vi.fn<TasksService['create']>(),
+    findAll: vi.fn<TasksService['findAll']>(),
+    update: vi.fn<TasksService['update']>(),
+    remove: vi.fn<TasksService['remove']>(),
   };
 
   const updatedTask: Task = {
@@ -71,6 +72,20 @@ describe('TasksController', () => {
     await app.close();
   });
 
+  async function expectValidationError(
+    response: Response,
+    field: string | null,
+  ): Promise<void> {
+    expect(response.status).toBe(400);
+
+    const body = ValidationErrorSchema.parse(await response.json());
+
+    expect(body.errors).toContainEqual({
+      field,
+      message: expect.any(String),
+    });
+  }
+
   describe('GET /api/tasks', () => {
     it('should return all tasks', async () => {
       const tasks: Task[] = [
@@ -105,6 +120,16 @@ describe('TasksController', () => {
   });
 
   describe('POST /api/tasks', () => {
+    const createdTask: Task = {
+      id: 1,
+      title: 'My task',
+      description: '',
+      status: TaskStatus.TODO,
+      version: 1,
+      createdAt: '2026-12-19T10:00:00.000Z',
+      updatedAt: '2026-12-19T10:00:00.000Z',
+    };
+
     function postTask(body: unknown) {
       return fetch(url, {
         method: 'POST',
@@ -116,15 +141,7 @@ describe('TasksController', () => {
     }
 
     it('should create a task with a trimmed title', async () => {
-      tasksService.create.mockResolvedValue({
-        id: 1,
-        title: 'My task',
-        description: '',
-        status: 'TODO',
-        version: 1,
-        createdAt: '2026-12-19T10:00:00.000Z',
-        updatedAt: '2026-12-19T10:00:00.000Z',
-      });
+      tasksService.create.mockResolvedValue(createdTask);
 
       const response = await postTask({
         title: '  My task  ',
@@ -200,19 +217,7 @@ describe('TasksController', () => {
     ])('should reject $name', async ({ body, field }) => {
       const response = await postTask(body);
 
-      expect(response.status).toBe(400);
-
-      expect(await response.json()).toMatchObject({
-        statusCode: 400,
-        error: 'Bad Request',
-        message: 'Validation failed',
-        errors: expect.arrayContaining([
-          {
-            field,
-            message: expect.any(String),
-          },
-        ]),
-      });
+      await expectValidationError(response, field);
 
       expect(tasksService.create).not.toHaveBeenCalled();
     });
@@ -230,7 +235,7 @@ describe('TasksController', () => {
         },
       },
     ])('should accept a $name', async ({ body }) => {
-      tasksService.create.mockResolvedValue({ id: 1, ...body });
+      tasksService.create.mockResolvedValue({ ...createdTask, ...body });
 
       const response = await postTask(body);
 
@@ -274,17 +279,7 @@ describe('TasksController', () => {
       async (id) => {
         const response = await patchTask(id, validRequest);
 
-        expect(response.status).toBe(400);
-
-        expect(await response.json()).toMatchObject({
-          statusCode: 400,
-          errors: [
-            {
-              field: 'id',
-              message: expect.any(String),
-            },
-          ],
-        });
+        await expectValidationError(response, 'id');
 
         expect(tasksService.update).not.toHaveBeenCalled();
       },
@@ -339,17 +334,7 @@ describe('TasksController', () => {
     ])('should reject $name', async ({ body, field }) => {
       const response = await patchTask(1, body);
 
-      expect(response.status).toBe(400);
-
-      expect(await response.json()).toMatchObject({
-        statusCode: 400,
-        errors: expect.arrayContaining([
-          {
-            field,
-            message: expect.any(String),
-          },
-        ]),
-      });
+      await expectValidationError(response, field);
 
       expect(tasksService.update).not.toHaveBeenCalled();
     });
@@ -416,17 +401,7 @@ describe('TasksController', () => {
     it('should reject an invalid task ID', async () => {
       const response = await deleteTask('abc', 1);
 
-      expect(response.status).toBe(400);
-
-      expect(await response.json()).toMatchObject({
-        statusCode: 400,
-        errors: expect.arrayContaining([
-          {
-            field: 'id',
-            message: expect.any(String),
-          },
-        ]),
-      });
+      await expectValidationError(response, 'id');
 
       expect(tasksService.remove).not.toHaveBeenCalled();
     });
@@ -442,17 +417,7 @@ describe('TasksController', () => {
     ])('should reject a $name version', async ({ version }) => {
       const response = await deleteTask(1, version);
 
-      expect(response.status).toBe(400);
-
-      expect(await response.json()).toMatchObject({
-        statusCode: 400,
-        errors: expect.arrayContaining([
-          {
-            field: 'version',
-            message: expect.any(String),
-          },
-        ]),
-      });
+      await expectValidationError(response, 'version');
 
       expect(tasksService.remove).not.toHaveBeenCalled();
     });
