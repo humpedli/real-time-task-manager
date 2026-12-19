@@ -49,3 +49,8 @@ Thumbs.db
 __screenshots__/
 vitest.config.*.timestamp*
 .vitest
+
+# Environment variables
+.env
+.env.*
+!.env.example
