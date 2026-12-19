@@ -1,4 +1,8 @@
-import type { INestApplication } from '@nestjs/common';
+import {
+  ConflictException,
+  INestApplication,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
   afterAll,
@@ -12,7 +16,11 @@ import {
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
 import { setupApp } from '../app.setup';
-import { Task, TaskStatus } from '@task-manager/contracts';
+import {
+  Task,
+  TaskStatus,
+  TaskVersionConflictSchema,
+} from '@task-manager/contracts';
 
 describe('TasksController', () => {
   let app: INestApplication;
@@ -21,6 +29,7 @@ describe('TasksController', () => {
   const tasksService = {
     create: vi.fn(),
     findAll: vi.fn(),
+    update: vi.fn(),
   };
 
   beforeAll(async () => {
@@ -49,6 +58,39 @@ describe('TasksController', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  describe('GET /api/tasks', () => {
+    it('should return all tasks', async () => {
+      const tasks: Task[] = [
+        {
+          id: 2,
+          title: 'Second task',
+          description: '',
+          status: TaskStatus.IN_PROGRESS,
+          version: 1,
+          createdAt: '2026-12-19T11:00:00.000Z',
+          updatedAt: '2026-12-19T11:00:00.000Z',
+        },
+        {
+          id: 1,
+          title: 'First task',
+          description: '',
+          status: TaskStatus.TODO,
+          version: 1,
+          createdAt: '2026-12-19T10:00:00.000Z',
+          updatedAt: '2026-12-19T10:00:00.000Z',
+        },
+      ];
+
+      tasksService.findAll.mockResolvedValue(tasks);
+
+      const response = await fetch(url);
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(tasks);
+      expect(tasksService.findAll).toHaveBeenCalledOnce();
+    });
   });
 
   describe('POST /api/tasks', () => {
@@ -186,36 +228,163 @@ describe('TasksController', () => {
     });
   });
 
-  describe('GET /api/tasks', () => {
-    it('should return all tasks', async () => {
-      const tasks: Task[] = [
-        {
-          id: 2,
-          title: 'Second task',
-          description: '',
-          status: TaskStatus.IN_PROGRESS,
-          version: 1,
-          createdAt: '2026-12-19T11:00:00.000Z',
-          updatedAt: '2026-12-19T11:00:00.000Z',
-        },
-        {
-          id: 1,
-          title: 'First task',
-          description: '',
-          status: TaskStatus.TODO,
-          version: 1,
-          createdAt: '2026-12-19T10:00:00.000Z',
-          updatedAt: '2026-12-19T10:00:00.000Z',
-        },
-      ];
+  describe('PATCH /api/tasks/:id', () => {
+    const updatedTask: Task = {
+      id: 1,
+      title: 'My task',
+      description: 'My description',
+      status: TaskStatus.IN_PROGRESS,
+      version: 2,
+      createdAt: '2026-12-19T10:00:00.000Z',
+      updatedAt: '2026-12-19T11:00:00.000Z',
+    };
 
-      tasksService.findAll.mockResolvedValue(tasks);
+    const validRequest = {
+      status: TaskStatus.IN_PROGRESS,
+      version: 1,
+    };
 
-      const response = await fetch(url);
+    function patchTask(id: number | string, body: unknown) {
+      return fetch(`${url}/${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+    }
+
+    it('should partially update a task', async () => {
+      tasksService.update.mockResolvedValue(updatedTask);
+
+      const response = await patchTask(1, validRequest);
 
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual(tasks);
-      expect(tasksService.findAll).toHaveBeenCalledOnce();
+      expect(await response.json()).toEqual(updatedTask);
+
+      expect(tasksService.update).toHaveBeenCalledExactlyOnceWith(
+        1,
+        validRequest,
+      );
+    });
+
+    it.each(['abc', '0', '-1', '1.5', '2147483648'])(
+      'should reject invalid task ID "%s"',
+      async (id) => {
+        const response = await patchTask(id, validRequest);
+
+        expect(response.status).toBe(400);
+
+        expect(await response.json()).toMatchObject({
+          statusCode: 400,
+          errors: [
+            {
+              field: 'id',
+              message: expect.any(String),
+            },
+          ],
+        });
+
+        expect(tasksService.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      {
+        name: 'missing version',
+        body: { title: 'Updated task' },
+        field: 'version',
+      },
+      {
+        name: 'zero version',
+        body: { title: 'Updated task', version: 0 },
+        field: 'version',
+      },
+      {
+        name: 'negative version',
+        body: { title: 'Updated task', version: -1 },
+        field: 'version',
+      },
+      {
+        name: 'decimal version',
+        body: { title: 'Updated task', version: 1.5 },
+        field: 'version',
+      },
+      {
+        name: 'string version',
+        body: { title: 'Updated task', version: '1' },
+        field: 'version',
+      },
+      {
+        name: 'version without changes',
+        body: { version: 1 },
+        field: null,
+      },
+      {
+        name: 'whitespace-only title',
+        body: { title: '   ', version: 1 },
+        field: 'title',
+      },
+      {
+        name: 'invalid status',
+        body: { status: 'INVALID', version: 1 },
+        field: 'status',
+      },
+      {
+        name: 'client-provided ID',
+        body: { id: 999, title: 'Updated task', version: 1 },
+        field: null,
+      },
+    ])('should reject $name', async ({ body, field }) => {
+      const response = await patchTask(1, body);
+
+      expect(response.status).toBe(400);
+
+      expect(await response.json()).toMatchObject({
+        statusCode: 400,
+        errors: expect.arrayContaining([
+          {
+            field,
+            message: expect.any(String),
+          },
+        ]),
+      });
+
+      expect(tasksService.update).not.toHaveBeenCalled();
+    });
+
+    it('should return 404 when the task does not exist', async () => {
+      tasksService.update.mockRejectedValue(
+        new NotFoundException('Task with ID 999 not found.'),
+      );
+
+      const response = await patchTask(999, validRequest);
+
+      expect(response.status).toBe(404);
+
+      expect(await response.json()).toMatchObject({
+        statusCode: 404,
+      });
+    });
+
+    it('should return 409 with the current task on version conflict', async () => {
+      tasksService.update.mockRejectedValue(
+        new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          message: 'This task has been modified by another user.',
+          code: 'TASK_VERSION_CONFLICT',
+          currentTask: updatedTask,
+        }),
+      );
+
+      const response = await patchTask(1, validRequest);
+
+      expect(response.status).toBe(409);
+
+      const body = TaskVersionConflictSchema.parse(await response.json());
+
+      expect(body.currentTask).toEqual(updatedTask);
     });
   });
 });

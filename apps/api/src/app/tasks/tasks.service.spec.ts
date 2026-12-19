@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TaskStatus } from '@task-manager/contracts';
 import { TaskEntity } from './task.entity';
 import { TasksService } from './tasks.service';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 describe('TasksService', () => {
   let service: TasksService;
@@ -12,6 +13,8 @@ describe('TasksService', () => {
     create: vi.fn(),
     save: vi.fn(),
     find: vi.fn(),
+    update: vi.fn(),
+    findOneBy: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -43,6 +46,45 @@ describe('TasksService', () => {
     createdAt: new Date('2026-12-19T10:00:00.000Z'),
     updatedAt: new Date('2026-12-19T10:00:00.000Z'),
   };
+
+  describe('findAll', () => {
+    it('should return an empty array when no tasks exist', async () => {
+      repository.find.mockResolvedValue([]);
+
+      const result = await service.findAll();
+
+      expect(result).toEqual([]);
+    });
+
+    it('should request tasks in descending ID order and map them', async () => {
+      const secondEntity: TaskEntity = {
+        ...savedEntity,
+        id: 2,
+        title: 'Second task',
+      };
+
+      repository.find.mockResolvedValue([secondEntity, savedEntity]);
+
+      const result = await service.findAll();
+
+      expect(repository.find).toHaveBeenCalledExactlyOnceWith({
+        order: { id: 'DESC' },
+      });
+
+      expect(result).toEqual([
+        {
+          ...secondEntity,
+          createdAt: secondEntity.createdAt.toISOString(),
+          updatedAt: secondEntity.updatedAt.toISOString(),
+        },
+        {
+          ...savedEntity,
+          createdAt: savedEntity.createdAt.toISOString(),
+          updatedAt: savedEntity.updatedAt.toISOString(),
+        },
+      ]);
+    });
+  });
 
   describe('create', () => {
     it('should create and save a task', async () => {
@@ -88,42 +130,86 @@ describe('TasksService', () => {
     });
   });
 
-  describe('findAll', () => {
-    it('should return an empty array when no tasks exist', async () => {
-      repository.find.mockResolvedValue([]);
+  describe('update', () => {
+    const updateRequest = {
+      status: TaskStatus.IN_PROGRESS,
+      version: 1,
+    };
 
-      const result = await service.findAll();
+    const updatedEntity: TaskEntity = {
+      ...savedEntity,
+      status: TaskStatus.IN_PROGRESS,
+      version: 2,
+      updatedAt: new Date('2026-12-19T11:00:00.000Z'),
+    };
 
-      expect(result).toEqual([]);
-    });
-
-    it('should request tasks in descending ID order and map them', async () => {
-      const secondEntity: TaskEntity = {
-        ...savedEntity,
-        id: 2,
-        title: 'Second task',
-      };
-
-      repository.find.mockResolvedValue([secondEntity, savedEntity]);
-
-      const result = await service.findAll();
-
-      expect(repository.find).toHaveBeenCalledExactlyOnceWith({
-        order: { id: 'DESC' },
+    it('should update a task using its ID and version', async () => {
+      repository.update.mockResolvedValue({
+        affected: 1,
+        raw: [updatedEntity],
       });
 
-      expect(result).toEqual([
+      const result = await service.update(1, updateRequest);
+
+      expect(repository.update).toHaveBeenCalledExactlyOnceWith(
+        { id: 1, version: 1 },
         {
-          ...secondEntity,
-          createdAt: secondEntity.createdAt.toISOString(),
-          updatedAt: secondEntity.updatedAt.toISOString(),
+          title: undefined,
+          description: undefined,
+          status: TaskStatus.IN_PROGRESS,
         },
-        {
-          ...savedEntity,
-          createdAt: savedEntity.createdAt.toISOString(),
-          updatedAt: savedEntity.updatedAt.toISOString(),
+        { returning: expect.any(String) },
+      );
+
+      expect(result).toEqual({
+        ...updatedEntity,
+        createdAt: updatedEntity.createdAt.toISOString(),
+        updatedAt: updatedEntity.updatedAt.toISOString(),
+      });
+
+      expect(repository.findOneBy).not.toHaveBeenCalled();
+    });
+
+    it('should return the current task on version conflict', async () => {
+      repository.update.mockResolvedValue({
+        affected: 0,
+        raw: [],
+      });
+
+      repository.findOneBy.mockResolvedValue(updatedEntity);
+
+      const update = service.update(1, updateRequest);
+
+      await expect(update).rejects.toBeInstanceOf(ConflictException);
+
+      await expect(update).rejects.toMatchObject({
+        response: {
+          statusCode: 409,
+          code: 'TASK_VERSION_CONFLICT',
+          currentTask: {
+            ...updatedEntity,
+            createdAt: updatedEntity.createdAt.toISOString(),
+            updatedAt: updatedEntity.updatedAt.toISOString(),
+          },
         },
-      ]);
+      });
+
+      expect(repository.findOneBy).toHaveBeenCalledExactlyOnceWith({
+        id: 1,
+      });
+    });
+
+    it('should throw NotFoundException when the task does not exist', async () => {
+      repository.update.mockResolvedValue({
+        affected: 0,
+        raw: [],
+      });
+
+      repository.findOneBy.mockResolvedValue(null);
+
+      await expect(service.update(1, updateRequest)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
   });
 });

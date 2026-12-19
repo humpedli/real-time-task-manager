@@ -1,7 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type { CreateTaskRequest, Task } from '@task-manager/contracts';
+import type {
+  CreateTaskRequest,
+  Task,
+  TaskVersionConflict,
+  UpdateTaskRequest,
+} from '@task-manager/contracts';
 import { TaskEntity } from './task.entity';
 
 @Injectable()
@@ -10,6 +19,16 @@ export class TasksService {
     @InjectRepository(TaskEntity)
     private readonly taskRepository: Repository<TaskEntity>,
   ) {}
+
+  async findAll(): Promise<Task[]> {
+    const entities = await this.taskRepository.find({
+      order: {
+        id: 'DESC',
+      },
+    });
+
+    return entities.map((entity) => this.toTask(entity));
+  }
 
   async create(request: CreateTaskRequest): Promise<Task> {
     const entity = this.taskRepository.create({
@@ -23,14 +42,32 @@ export class TasksService {
     return this.toTask(savedEntity);
   }
 
-  async findAll(): Promise<Task[]> {
-    const entities = await this.taskRepository.find({
-      order: {
-        id: 'DESC',
-      },
-    });
+  async update(id: number, request: UpdateTaskRequest): Promise<Task> {
+    const { version, title, description, status } = request;
 
-    return entities.map((entity) => this.toTask(entity));
+    const result = await this.taskRepository.update(
+      { id, version },
+      { title, description, status },
+      {
+        returning: `
+        id,
+        title,
+        description,
+        status,
+        version,
+        created_at AS "createdAt",
+        updated_at AS "updatedAt"
+      `,
+      },
+    );
+
+    if (result.affected === 0) {
+      return this.handleVersionConflict(id);
+    }
+
+    const [updatedTask] = result.raw as TaskEntity[];
+
+    return this.toTask(updatedTask);
   }
 
   private toTask(entity: TaskEntity): Task {
@@ -43,5 +80,21 @@ export class TasksService {
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
     };
+  }
+
+  private async handleVersionConflict(id: number): Promise<never> {
+    const currentTask = await this.taskRepository.findOneBy({ id });
+
+    if (!currentTask) {
+      throw new NotFoundException(`Task with ID ${id} not found.`);
+    }
+
+    throw new ConflictException({
+      statusCode: 409,
+      error: 'Conflict',
+      code: 'TASK_VERSION_CONFLICT',
+      message: 'This task has been modified by another user.',
+      currentTask: this.toTask(currentTask),
+    } satisfies TaskVersionConflict);
   }
 }
