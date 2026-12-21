@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { type Task, TaskStatus } from '@task-manager/contracts';
+import { TaskStatus } from '@task-manager/contracts';
+import type { TaskViewModel } from '../../models/task-view.model';
 import { TaskCardComponent } from './task-card.component';
 
 describe('TaskCardComponent', () => {
   let fixture: ComponentFixture<TaskCardComponent>;
   let element: HTMLElement;
 
-  const task: Task = {
+  const task: TaskViewModel = {
+    pending: false,
     id: 106,
     title: 'Review shelf labels',
     description: 'Check shelf labels for accuracy.',
@@ -54,5 +56,19 @@ describe('TaskCardComponent', () => {
 
     expect(time?.getAttribute('datetime')).toBe(task.updatedAt);
     expect(time?.textContent?.trim()).toBeTruthy();
+  });
+
+  it('should show saving feedback only while a move is pending', async () => {
+    for (const pending of [true, false]) {
+      fixture.componentRef.setInput('task', { ...task, pending });
+      await fixture.whenStable();
+
+      expect(element.querySelector('article')?.getAttribute('aria-busy')).toBe(
+        String(pending),
+      );
+      expect(element.querySelector('output')?.textContent?.trim()).toBe(
+        pending ? 'Saving…' : '',
+      );
+    }
   });
 });

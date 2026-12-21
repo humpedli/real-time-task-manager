@@ -6,6 +6,9 @@
   } @else if (store.error(); as error) {
     <p class="text-red-600">{{ error }}</p>
   } @else {
-    <app-task-board [tasks]="store.tasks()" />
+    <app-task-board
+      (taskMoved)="store.moveTask($event.task, $event.status)"
+      [tasks]="store.tasks()"
+    />
   }
 </div>

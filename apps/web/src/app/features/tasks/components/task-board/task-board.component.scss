@@ -1,0 +1,36 @@
+.cdk-drag-preview {
+  cursor: grabbing;
+  rotate: 2deg;
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-xl);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.3;
+}
+
+.cdk-drag-animating {
+  transition: transform 200ms ease;
+}
+
+.cdk-drop-list {
+  transition:
+    background-color 150ms ease,
+    outline-color 150ms ease;
+}
+
+.cdk-drop-list-dragging {
+  outline: 2px dashed var(--p-primary-color);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdk-drag-animating,
+  .cdk-drop-list {
+    transition: none;
+  }
+}
+
+.cdk-drop-list:has(> app-task-card) .empty-state {
+  display: none;
+}

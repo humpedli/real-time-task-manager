@@ -1,13 +1,18 @@
+import { CdkDrag, CdkDropList } from '@angular/cdk/drag-drop';
+import { By } from '@angular/platform-browser';
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { type Task, TaskStatus } from '@task-manager/contracts';
+import { TaskStatus } from '@task-manager/contracts';
 import { TASK_STATUS_CONFIG } from '../../config/task-status.config';
+import type { TaskViewModel } from '../../models/task-view.model';
 import { TaskBoardComponent } from './task-board.component';
 
 describe('TaskBoardComponent', () => {
   let fixture: ComponentFixture<TaskBoardComponent>;
   let element: HTMLElement;
 
-  const task: Task = {
+  const task: TaskViewModel = {
+    pending: false,
     id: 1,
     title: 'Review shelf labels',
     description: 'Check shelf labels for accuracy.',
@@ -26,7 +31,7 @@ describe('TaskBoardComponent', () => {
     element = fixture.nativeElement;
   });
 
-  async function setTasks(tasks: readonly Task[]): Promise<void> {
+  async function setTasks(tasks: readonly TaskViewModel[]): Promise<void> {
     fixture.componentRef.setInput('tasks', tasks);
     await fixture.whenStable();
   }
@@ -63,7 +68,9 @@ describe('TaskBoardComponent', () => {
     for (const status of Object.values(TaskStatus)) {
       const column = getColumn(status);
 
-      expect(column.textContent).toContain('No tasks');
+      expect(column.querySelector('.empty-state')?.textContent?.trim()).toBe(
+        'No tasks',
+      );
       expect(column.querySelector('header span')?.textContent?.trim()).toBe(
         '0',
       );
@@ -110,5 +117,68 @@ describe('TaskBoardComponent', () => {
 
     expect(getColumn(TaskStatus.TODO).textContent).not.toContain(task.title);
     expect(getColumn(TaskStatus.DONE).textContent).toContain(task.title);
+  });
+
+  describe('drag and drop', () => {
+    function drop(status: TaskStatus, isPointerOverContainer = true) {
+      const column = (status: TaskStatus) => {
+        const section = getColumn(status);
+        return fixture.debugElement.query(
+          (node) => node.nativeElement === section,
+        );
+      };
+      const target = column(status);
+      const card = fixture.debugElement.query(By.directive(CdkDrag));
+
+      target.triggerEventHandler('cdkDropListDropped', {
+        item: card.injector.get(CdkDrag),
+        previousContainer: column(task.status).injector.get(CdkDropList),
+        container: target.injector.get(CdkDropList),
+        isPointerOverContainer,
+      });
+    }
+
+    it('should emit the task and target status when dropped in another column', async () => {
+      await setTasks([task]);
+      const moved = vi.fn();
+      fixture.componentInstance.taskMoved.subscribe(moved);
+
+      drop(TaskStatus.DONE);
+
+      expect(moved).toHaveBeenCalledExactlyOnceWith({
+        task,
+        status: TaskStatus.DONE,
+      });
+    });
+
+    it('should ignore drops in the original column', async () => {
+      await setTasks([task]);
+      const moved = vi.fn();
+      fixture.componentInstance.taskMoved.subscribe(moved);
+
+      drop(task.status);
+
+      expect(moved).not.toHaveBeenCalled();
+    });
+
+    it('should ignore drops outside the target column', async () => {
+      await setTasks([task]);
+      const moved = vi.fn();
+      fixture.componentInstance.taskMoved.subscribe(moved);
+
+      drop(TaskStatus.DONE, false);
+
+      expect(moved).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])(
+      'should set drag disabled to %s for the matching pending state',
+      async (pending) => {
+        await setTasks([{ ...task, pending }]);
+        const card = fixture.debugElement.query(By.directive(CdkDrag));
+
+        expect(card.injector.get(CdkDrag).disabled).toBe(pending);
+      },
+    );
   });
 });

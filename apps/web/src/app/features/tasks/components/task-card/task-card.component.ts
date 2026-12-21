@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
-import type { Task } from '@task-manager/contracts';
 import { DatePipe } from '@angular/common';
+import { TaskViewModel } from '../../models/task-view.model';
 
 @Component({
   selector: 'app-task-card',
@@ -9,5 +9,5 @@ import { DatePipe } from '@angular/common';
   styleUrl: './task-card.component.scss',
 })
 export class TaskCardComponent {
-  readonly task = input.required<Task>();
+  readonly task = input.required<TaskViewModel>();
 }
