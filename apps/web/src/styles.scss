@@ -1,1 +1,7 @@
 @use 'primeicons/primeicons.css';
+@use './styles/fonts';
+
+body {
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+}

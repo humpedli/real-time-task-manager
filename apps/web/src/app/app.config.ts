@@ -6,6 +6,13 @@ import { provideRouter } from '@angular/router';
 import { providePrimeNG } from 'primeng/config';
 import Aura from '@primeuix/themes/aura';
 import { appRoutes } from './app.routes';
+import { definePreset } from '@primeuix/themes';
+
+const AppPreset = definePreset(Aura, {
+  semantic: {
+    primary: Aura.primitive?.indigo,
+  },
+});
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -13,7 +20,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(appRoutes),
     providePrimeNG({
       theme: {
-        preset: Aura,
+        preset: AppPreset,
         options: {
           darkModeSelector: 'none',
           cssLayer: {
