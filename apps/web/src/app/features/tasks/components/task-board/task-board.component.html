@@ -1,0 +1,37 @@
+<div
+  class="grid grid-cols-1 items-start gap-5 md:grid-cols-none md:grid-flow-col md:auto-cols-fr"
+>
+  @for (column of columns(); track column.status) {
+    <section class="min-w-0 rounded-xl bg-surface-100 p-4">
+      <header class="mb-4 flex items-center gap-2">
+        <i
+          [class]="column.icon"
+          aria-hidden="true"
+          class="text-muted-color"
+        ></i>
+
+        <h2 class="text-base font-semibold">
+          {{ column.label }}
+        </h2>
+
+        <span
+          class="rounded-md bg-surface-200 px-2 py-0.5 text-xs font-medium text-muted-color"
+        >
+          {{ column.tasks.length }}
+        </span>
+      </header>
+
+      <div class="flex flex-col gap-3">
+        @for (task of column.tasks; track task.id) {
+          <app-task-card [task]="task" />
+        } @empty {
+          <div
+            class="rounded-lg border border-dashed border-surface-300 px-4 py-8 text-center text-sm text-muted-color"
+          >
+            No tasks
+          </div>
+        }
+      </div>
+    </section>
+  }
+</div>
