@@ -1,0 +1,17 @@
+<p-menu #menu [model]="items" [popup]="true" appendTo="body" />
+
+<button
+  (click)="menu.toggle($event)"
+  [attr.aria-expanded]="menu.visible()"
+  [attr.aria-label]="'Actions for task T-' + taskId()"
+  [disabled]="disabled()"
+  aria-haspopup="menu"
+  iconOnly
+  pButton
+  severity="secondary"
+  size="small"
+  type="button"
+  variant="text"
+>
+  <i aria-hidden="true" class="pi pi-ellipsis-h"></i>
+</button>

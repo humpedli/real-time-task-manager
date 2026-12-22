@@ -9,10 +9,11 @@ import { DatePipe } from '@angular/common';
 import { Task, TaskStatus } from '@task-manager/contracts';
 import { Select } from 'primeng/select';
 import { FormsModule } from '@angular/forms';
+import { TaskActionsComponent } from '../task-actions/task-actions.component';
 
 @Component({
   selector: 'app-task-list',
-  imports: [TableModule, DatePipe, Select, FormsModule],
+  imports: [TableModule, DatePipe, Select, FormsModule, TaskActionsComponent],
   templateUrl: './task-list.component.html',
   styleUrl: './task-list.component.scss',
 })
@@ -20,6 +21,9 @@ export class TaskListComponent {
   readonly tasks = input.required<readonly TaskViewModel[]>();
 
   readonly taskMoved = output<{ task: Task; status: TaskStatus }>();
+
+  readonly edit = output<Task>();
+  readonly remove = output<Task>();
 
   protected readonly statusOptions = TASK_STATUS_OPTIONS;
 

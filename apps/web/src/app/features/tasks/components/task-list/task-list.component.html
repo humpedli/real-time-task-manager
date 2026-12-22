@@ -26,6 +26,10 @@
         Updated
         <p-sort-icon field="updatedAt" />
       </th>
+
+      <th class="w-16" scope="col">
+        <span class="sr-only">Actions</span>
+      </th>
     </tr>
   </ng-template>
 
@@ -76,12 +80,21 @@
           {{ task.updatedAt | date: 'MMM d, HH:mm' }}
         </time>
       </td>
+
+      <td>
+        <app-task-actions
+          (edit)="edit.emit(task)"
+          (remove)="remove.emit(task)"
+          [disabled]="task.pending"
+          [taskId]="task.id"
+        />
+      </td>
     </tr>
   </ng-template>
 
   <ng-template #emptymessage>
     <tr>
-      <td colspan="4">
+      <td colspan="5">
         <div class="py-8 text-center text-muted-color">No tasks</div>
       </td>
     </tr>

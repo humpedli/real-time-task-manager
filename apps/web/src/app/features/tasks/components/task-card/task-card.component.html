@@ -8,12 +8,23 @@
       T-{{ task().id }}
     </span>
 
-    <output class="flex items-center gap-2 text-xs font-medium text-primary">
-      @if (task().pending) {
-        <i aria-hidden="true" class="pi pi-spin pi-spinner"></i>
-        Saving…
-      }
-    </output>
+    <div class="flex items-center gap-2">
+      <output class="flex items-center gap-2 text-xs font-medium text-primary">
+        @if (task().pending) {
+          <i aria-hidden="true" class="pi pi-spin pi-spinner"></i>
+          Saving…
+        }
+      </output>
+
+      <app-task-actions
+        (edit)="edit.emit(task())"
+        (mousedown)="$event.stopPropagation()"
+        (remove)="remove.emit(task())"
+        (touchstart)="$event.stopPropagation()"
+        [disabled]="task().pending"
+        [taskId]="task().id"
+      />
+    </div>
   </header>
 
   <div class="flex flex-col gap-1">

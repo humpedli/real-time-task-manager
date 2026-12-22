@@ -2,7 +2,7 @@
   <div class="flex items-center justify-between gap-4">
     <h1 class="text-3xl font-semibold">Tasks</h1>
 
-    <button (click)="taskFormDialogVisible.set(true)" pButton type="button">
+    <button (click)="taskDialog.set({ type: 'create' })" pButton type="button">
       <i aria-hidden="true" class="pi pi-plus"></i>
       New task
     </button>
@@ -25,12 +25,14 @@
     @switch (view()) {
       @case ('board') {
         <app-task-board
+          (edit)="taskDialog.set({ type: 'edit', task: $event })"
           (taskMoved)="store.moveTask($event.task, $event.status)"
           [tasks]="filteredTasks()"
         />
       }
       @case ('list') {
         <app-task-list
+          (edit)="taskDialog.set({ type: 'edit', task: $event })"
           (taskMoved)="store.moveTask($event.task, $event.status)"
           [tasks]="filteredTasks()"
         />
@@ -39,7 +41,11 @@
   }
 </div>
 
-<app-task-form-dialog
-  (visibleChange)="taskFormDialogVisible.set($event)"
-  [visible]="taskFormDialogVisible()"
-/>
+@let activeDialog = taskDialog();
+
+@if (activeDialog && activeDialog.type !== 'delete') {
+  <app-task-form-dialog
+    (closed)="taskDialog.set(null)"
+    [task]="activeDialog.type === 'edit' ? activeDialog.task : null"
+  />
+}

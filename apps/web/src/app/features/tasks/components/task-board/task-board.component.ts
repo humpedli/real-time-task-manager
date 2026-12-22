@@ -21,6 +21,9 @@ export class TaskBoardComponent {
 
   readonly taskMoved = output<{ task: Task; status: TaskStatus }>();
 
+  readonly edit = output<Task>();
+  readonly remove = output<Task>();
+
   protected readonly columns = computed(() => {
     const tasks = this.tasks();
 

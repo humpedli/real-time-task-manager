@@ -7,6 +7,7 @@ import { TaskToolbarComponent } from './components/task-toolbar/task-toolbar.com
 import { TaskStatus } from '@task-manager/contracts';
 import { ButtonDirective } from 'primeng/button';
 import { TaskFormDialogComponent } from './components/task-form-dialog/task-form-dialog.component';
+import { TaskDialog } from './models/task-dialog.type';
 
 @Component({
   selector: 'app-tasks-page',
@@ -50,7 +51,7 @@ export class TasksPageComponent implements OnInit {
     });
   });
 
-  protected readonly taskFormDialogVisible = signal(false);
+  protected readonly taskDialog = signal<TaskDialog | null>(null);
 
   ngOnInit(): void {
     this.store.load();

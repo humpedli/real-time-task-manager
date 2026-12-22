@@ -1,14 +1,14 @@
 <p-dialog
-  (onHide)="resetForm()"
+  (onHide)="closed.emit()"
   (visibleChange)="visible.set($event)"
   [closable]="!taskForm().submitting()"
   [closeOnEscape]="!taskForm().submitting()"
   [draggable]="false"
+  [header]="task() ? 'Edit task' : 'New task'"
   [modal]="true"
   [resizable]="false"
   [visible]="visible()"
   closeAriaLabel="Close"
-  header="New task"
   styleClass="w-full max-w-lg mx-4"
 >
   @let title = taskForm.title();
@@ -126,7 +126,9 @@
     </button>
 
     <button
-      [disabled]="taskForm().submitting()"
+      [disabled]="
+        taskForm().submitting() || (task() !== null && !taskForm().dirty())
+      "
       form="task-form"
       pButton
       type="submit"
@@ -135,7 +137,7 @@
         <i aria-hidden="true" class="pi pi-spin pi-spinner"></i>
       }
 
-      Create task
+      {{ task() ? 'Save changes' : 'Create task' }}
     </button>
   </ng-template>
 </p-dialog>

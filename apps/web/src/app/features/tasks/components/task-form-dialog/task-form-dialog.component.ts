@@ -1,9 +1,17 @@
-import { Component, inject, model, signal } from '@angular/core';
+import {
+  Component,
+  inject,
+  input,
+  OnInit,
+  output,
+  signal,
+} from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import {
   CreateTaskRequest,
   CreateTaskSchema,
+  Task,
   TaskConstraints,
   TaskStatus,
 } from '@task-manager/contracts';
@@ -34,17 +42,19 @@ import { firstValueFrom } from 'rxjs';
   templateUrl: './task-form-dialog.component.html',
   styleUrl: './task-form-dialog.component.scss',
 })
-export class TaskFormDialogComponent {
-  readonly visible = model.required<boolean>();
+export class TaskFormDialogComponent implements OnInit {
+  readonly task = input<Task | null>(null);
+  readonly closed = output<void>();
+
+  readonly visible = signal(true);
 
   protected readonly statusOptions = TASK_STATUS_OPTIONS;
   protected readonly constraints = TaskConstraints;
-  protected readonly initialTask: Required<CreateTaskRequest> = {
+  protected readonly taskModel = signal<Required<CreateTaskRequest>>({
     title: '',
     description: '',
     status: TaskStatus.TODO,
-  };
-  protected readonly taskModel = signal(this.initialTask);
+  });
   protected readonly invalidSubmitAttempted = signal(false);
   protected readonly taskForm = form(
     this.taskModel,
@@ -61,23 +71,39 @@ export class TaskFormDialogComponent {
   protected readonly saveError = signal<string | null>(null);
   private readonly store = inject(TasksStore);
 
-  protected resetForm(): void {
-    this.invalidSubmitAttempted.set(false);
-    this.taskForm().reset(this.initialTask);
-    this.saveError.set(null);
+  ngOnInit(): void {
+    const task = this.task();
+
+    if (task) {
+      const { title, description, status } = task;
+
+      this.taskForm().reset({
+        title,
+        description,
+        status,
+      });
+    }
   }
 
   private async save(): Promise<void> {
     this.saveError.set(null);
 
+    const task = this.task();
     const request = CreateTaskSchema.parse(this.taskModel());
 
     try {
-      await firstValueFrom(this.store.create(request));
+      const save$ = task
+        ? this.store.update(task.id, {
+            ...request,
+            version: task.version,
+          })
+        : this.store.create(request);
+
+      await firstValueFrom(save$);
 
       this.visible.set(false);
     } catch {
-      this.saveError.set('Failed to create task. Please try again.');
+      this.saveError.set('Failed to save task. Please try again.');
     }
   }
 }

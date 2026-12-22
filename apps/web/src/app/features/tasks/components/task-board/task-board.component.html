@@ -30,6 +30,8 @@
 
       @for (task of column.tasks; track task.id) {
         <app-task-card
+          (edit)="edit.emit($event)"
+          (remove)="remove.emit($event)"
           [cdkDragData]="task"
           [cdkDragDisabled]="task.pending"
           [class.cursor-grab]="!task.pending"
