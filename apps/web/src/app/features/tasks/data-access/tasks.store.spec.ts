@@ -10,6 +10,7 @@ describe('TasksStore', () => {
 
   const api = {
     findAll: vi.fn<TasksApiService['findAll']>(),
+    create: vi.fn<TasksApiService['create']>(),
     update: vi.fn<TasksApiService['update']>(),
   };
 
@@ -82,6 +83,47 @@ describe('TasksStore', () => {
       retry.next([task]);
       retry.complete();
       expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+    });
+  });
+
+  describe('create', () => {
+    const request = { title: task.title };
+    const existing = { ...task, id: 105 };
+
+    it('should prepend the saved task only after the server responds', async () => {
+      loadTasks(existing);
+      const response = new Subject<Task>();
+      api.create.mockReturnValue(response);
+
+      const result = firstValueFrom(store.create(request));
+      expect(api.create).toHaveBeenCalledExactlyOnceWith(request);
+      expect(store.tasks()).toEqual([{ ...existing, pending: false }]);
+
+      response.next(task);
+      expect(await result).toEqual(task);
+      expect(store.tasks()).toEqual([
+        { ...task, pending: false },
+        { ...existing, pending: false },
+      ]);
+    });
+
+    it('should preserve a newer version received before the create response', async () => {
+      const newer = { ...task, title: 'Updated title', version: 2 };
+      loadTasks(newer);
+      api.create.mockReturnValue(of(task));
+
+      await firstValueFrom(store.create(request));
+
+      expect(store.tasks()).toEqual([{ ...newer, pending: false }]);
+    });
+
+    it('should propagate the error without changing the existing tasks', async () => {
+      loadTasks(existing);
+      const error = new Error('Failed to create task');
+      api.create.mockReturnValue(throwError(() => error));
+
+      await expect(firstValueFrom(store.create(request))).rejects.toBe(error);
+      expect(store.tasks()).toEqual([{ ...existing, pending: false }]);
     });
   });
 

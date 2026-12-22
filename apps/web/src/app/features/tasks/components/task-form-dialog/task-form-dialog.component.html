@@ -1,0 +1,141 @@
+<p-dialog
+  (onHide)="resetForm()"
+  (visibleChange)="visible.set($event)"
+  [closable]="!taskForm().submitting()"
+  [closeOnEscape]="!taskForm().submitting()"
+  [draggable]="false"
+  [modal]="true"
+  [resizable]="false"
+  [visible]="visible()"
+  closeAriaLabel="Close"
+  header="New task"
+  styleClass="w-full max-w-lg mx-4"
+>
+  @let title = taskForm.title();
+  @let description = taskForm.description();
+
+  @let titleInvalid =
+    visible() &&
+    title.invalid() &&
+    (invalidSubmitAttempted() || (title.dirty() && title.touched()));
+  @let descriptionInvalid =
+    visible() && description.touched() && description.invalid();
+
+  <form
+    [formRoot]="taskForm"
+    [inert]="taskForm().submitting()"
+    class="flex flex-col gap-5 py-2"
+    id="task-form"
+  >
+    <!-- Title -->
+    <div class="flex flex-col gap-2">
+      <label class="font-medium" for="task-title">
+        Title <span class="text-red-500">*</span>
+      </label>
+
+      <input
+        [attr.aria-invalid]="titleInvalid"
+        [class.p-invalid]="titleInvalid"
+        [formField]="taskForm.title"
+        aria-describedby="title-error"
+        aria-required="true"
+        id="task-title"
+        pInputText
+        placeholder="Enter task title"
+      />
+
+      <small class="text-red-500" id="title-error">
+        @if (titleInvalid) {
+          {{ title.errors()[0]?.message }}
+        }
+      </small>
+    </div>
+
+    <!-- Description -->
+    <div class="flex flex-col gap-2">
+      <label class="font-medium" for="task-description"> Description </label>
+
+      <textarea
+        [attr.aria-invalid]="descriptionInvalid"
+        [autoResize]="true"
+        [class.p-invalid]="descriptionInvalid"
+        [formField]="taskForm.description"
+        aria-describedby="description-error description-count"
+        id="task-description"
+        pTextarea
+        placeholder="Add a description"
+        rows="4"
+      ></textarea>
+
+      <div class="flex items-start justify-between gap-2">
+        <small class="text-red-500" id="description-error">
+          @if (descriptionInvalid) {
+            {{ description.errors()[0]?.message }}
+          }
+        </small>
+
+        <small
+          class="whitespace-nowrap text-muted-color"
+          id="description-count"
+        >
+          {{ description.value().length }} /
+          {{ constraints.DESCRIPTION_MAX_LENGTH }}
+        </small>
+      </div>
+    </div>
+
+    <!-- Status -->
+    <div class="flex flex-col gap-2">
+      <label class="font-medium" for="task-status"> Status </label>
+
+      <p-select
+        [formField]="taskForm.status"
+        [options]="statusOptions"
+        appendTo="body"
+        fluid
+        inputId="task-status"
+        optionLabel="label"
+        optionValue="status"
+      >
+        <ng-template #item #selectedItem let-option>
+          <div class="flex items-center gap-2">
+            <i [class]="option.icon" aria-hidden="true"></i>
+            <span>{{ option.label }}</span>
+          </div>
+        </ng-template>
+      </p-select>
+    </div>
+  </form>
+
+  @if (saveError(); as error) {
+    <p class="mt-3 text-sm text-red-500" role="alert">
+      {{ error }}
+    </p>
+  }
+
+  <ng-template #footer>
+    <button
+      (click)="visible.set(false)"
+      [disabled]="taskForm().submitting()"
+      pButton
+      severity="secondary"
+      type="button"
+      variant="text"
+    >
+      Cancel
+    </button>
+
+    <button
+      [disabled]="taskForm().submitting()"
+      form="task-form"
+      pButton
+      type="submit"
+    >
+      @if (taskForm().submitting()) {
+        <i aria-hidden="true" class="pi pi-spin pi-spinner"></i>
+      }
+
+      Create task
+    </button>
+  </ng-template>
+</p-dialog>

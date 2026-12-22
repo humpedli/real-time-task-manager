@@ -1,5 +1,12 @@
 <div class="flex flex-col gap-6">
-  <h1 class="text-3xl font-semibold">Tasks</h1>
+  <div class="flex items-center justify-between gap-4">
+    <h1 class="text-3xl font-semibold">Tasks</h1>
+
+    <button (click)="taskFormDialogVisible.set(true)" pButton type="button">
+      <i aria-hidden="true" class="pi pi-plus"></i>
+      New task
+    </button>
+  </div>
 
   <app-task-toolbar
     (searchChange)="search.set($event)"
@@ -31,3 +38,8 @@
     }
   }
 </div>
+
+<app-task-form-dialog
+  (visibleChange)="taskFormDialogVisible.set($event)"
+  [visible]="taskFormDialogVisible()"
+/>

@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, Observable, tap } from 'rxjs';
 import type {
+  CreateTaskRequest,
   Task,
   TaskStatus,
   UpdateTaskRequest,
@@ -48,6 +49,10 @@ export class TasksStore {
         next: (tasks) => this._tasks.set(tasks),
         error: () => this._error.set('Failed to load tasks.'),
       });
+  }
+
+  create(request: CreateTaskRequest): Observable<Task> {
+    return this.api.create(request).pipe(tap((task) => this.applyTask(task)));
   }
 
   update(id: number, request: UpdateTaskRequest): Observable<Task> {
