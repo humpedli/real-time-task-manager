@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   type Task,
@@ -166,6 +167,33 @@ describe('TaskFormDialogComponent', () => {
       await fixture.whenStable();
       expect(fixture.componentInstance.visible()).toBe(false);
     });
+
+    it.each([
+      [404, 'deleted by another user'],
+      [409, 'modified by another user'],
+    ] as const)(
+      'should preserve the draft and block resubmission after HTTP %i',
+      async (status, message) => {
+        update.mockReturnValue(
+          throwError(() => new HttpErrorResponse({ status })),
+        );
+        fill(title, 'My draft');
+        fill(description, 'Keep these notes');
+        await submitForm();
+
+        const dialog: HTMLElement = fixture.nativeElement;
+        expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
+          message,
+        );
+        expect(title.value).toBe('My draft');
+        expect(description.value).toBe('Keep these notes');
+        expect(dialog.querySelector('button[type="submit"]')).toBeNull();
+
+        await submitForm();
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.visible()).toBe(true);
+      },
+    );
 
     it('should preserve a cleared description on failure and retry with the same version', async () => {
       update

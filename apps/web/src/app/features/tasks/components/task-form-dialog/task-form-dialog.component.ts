@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   inject,
   input,
   OnInit,
@@ -27,6 +28,10 @@ import { Textarea } from 'primeng/textarea';
 import { Select } from 'primeng/select';
 import { TasksStore } from '../../data-access/tasks.store';
 import { firstValueFrom } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Message } from 'primeng/message';
+
+type SaveError = 'not-found' | 'conflict' | 'unknown';
 
 @Component({
   selector: 'app-task-form-dialog',
@@ -38,6 +43,7 @@ import { firstValueFrom } from 'rxjs';
     Textarea,
     Select,
     FormRoot,
+    Message,
   ],
   templateUrl: './task-form-dialog.component.html',
   styleUrl: './task-form-dialog.component.scss',
@@ -68,7 +74,13 @@ export class TaskFormDialogComponent implements OnInit {
       },
     },
   );
-  protected readonly saveError = signal<string | null>(null);
+  protected readonly saveError = signal<SaveError | null>(null);
+  protected readonly canSave = computed(() => {
+    const error = this.saveError();
+
+    return error === null || error === 'unknown';
+  });
+
   private readonly store = inject(TasksStore);
 
   ngOnInit(): void {
@@ -86,6 +98,10 @@ export class TaskFormDialogComponent implements OnInit {
   }
 
   private async save(): Promise<void> {
+    if (!this.canSave()) {
+      return;
+    }
+
     this.saveError.set(null);
 
     const task = this.task();
@@ -102,8 +118,21 @@ export class TaskFormDialogComponent implements OnInit {
       await firstValueFrom(save$);
 
       this.visible.set(false);
-    } catch {
-      this.saveError.set('Failed to save task. Please try again.');
+    } catch (error) {
+      this.saveError.set(this.getSaveError(error));
     }
+  }
+
+  private getSaveError(error: unknown): SaveError {
+    if (this.task() && error instanceof HttpErrorResponse) {
+      switch (error.status) {
+        case 404:
+          return 'not-found';
+        case 409:
+          return 'conflict';
+      }
+    }
+
+    return 'unknown';
   }
 }

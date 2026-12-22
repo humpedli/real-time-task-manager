@@ -107,10 +107,26 @@
     </div>
   </form>
 
-  @if (saveError(); as error) {
-    <p class="mt-3 text-sm text-red-500" role="alert">
-      {{ error }}
-    </p>
+  @switch (saveError()) {
+    @case ('not-found') {
+      <p-message icon="pi pi-info-circle" severity="info">
+        This task has been deleted by another user. Copy any changes you want to
+        keep before closing.
+      </p-message>
+    }
+
+    @case ('conflict') {
+      <p-message icon="pi pi-exclamation-triangle" severity="warn">
+        This task has been modified by another user. Copy any changes you want
+        to keep, then close and reopen the task to edit the latest version.
+      </p-message>
+    }
+
+    @case ('unknown') {
+      <p-message icon="pi pi-times-circle" severity="error">
+        Failed to save task. Please try again.
+      </p-message>
+    }
   }
 
   <ng-template #footer>
@@ -122,29 +138,31 @@
       type="button"
       variant="text"
     >
-      Cancel
+      {{ canSave() ? 'Cancel' : 'Close' }}
     </button>
 
-    <button
-      [disabled]="
-        taskForm().submitting() || (task() !== null && !taskForm().dirty())
-      "
-      form="task-form"
-      pButton
-      type="submit"
-    >
-      @if (taskForm().submitting()) {
-        <i aria-hidden="true" class="pi pi-spin pi-spinner"></i>
-      } @else {
-        <i
-          [class.pi-check]="task()"
-          [class.pi-plus]="!task()"
-          aria-hidden="true"
-          class="pi"
-        ></i>
-      }
+    @if (canSave()) {
+      <button
+        [disabled]="
+          taskForm().submitting() || (task() !== null && !taskForm().dirty())
+        "
+        form="task-form"
+        pButton
+        type="submit"
+      >
+        @if (taskForm().submitting()) {
+          <i aria-hidden="true" class="pi pi-spin pi-spinner"></i>
+        } @else {
+          <i
+            [class.pi-check]="task()"
+            [class.pi-plus]="!task()"
+            aria-hidden="true"
+            class="pi"
+          ></i>
+        }
 
-      {{ task() ? 'Save changes' : 'Create task' }}
-    </button>
+        {{ task() ? 'Save changes' : 'Create task' }}
+      </button>
+    }
   </ng-template>
 </p-dialog>
