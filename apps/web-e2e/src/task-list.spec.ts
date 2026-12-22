@@ -85,3 +85,43 @@ test('should keep a status change pending across views until the server responds
   await expect(status).toBeEnabled();
   await expect(status).toHaveText('Done');
 });
+
+test('should share search across views and remember the list-only status filter', async ({
+  page,
+}) => {
+  const tasks = [
+    task,
+    { ...task, id: 107, title: 'Print shelf labels', status: 'DONE' },
+    { ...task, id: 108, title: 'Check stock', status: 'DONE' },
+  ];
+  await page.route('**/api/tasks', (route) => route.fulfill({ json: tasks }));
+  await page.goto('/tasks');
+
+  const toolbar = page.locator('app-task-toolbar');
+  const search = toolbar.getByRole('searchbox', { name: 'Search tasks' });
+  const filter = toolbar.getByRole('combobox', { name: 'Filter by status' });
+  const list = toolbar.getByText('List', { exact: true });
+  const ids = page.locator('tbody tr td:first-child');
+
+  await search.fill('shelf');
+  await expect(page.getByRole('article')).toHaveCount(2);
+  await list.click();
+  await expect(ids).toHaveText(['T-107', 'T-106']);
+  await filter.click();
+  await page.getByRole('option', { name: 'Done', exact: true }).click();
+  await expect(ids).toHaveText(['T-107']);
+
+  await toolbar.getByText('Board', { exact: true }).click();
+  await expect(filter).toBeHidden();
+  await expect(search).toHaveValue('shelf');
+  await expect(page.getByRole('article')).toHaveCount(2);
+  await expect(page.getByText(task.title)).toBeVisible();
+
+  await list.click();
+  await expect(filter).toHaveText('Done');
+  await expect(ids).toHaveText(['T-107']);
+  await toolbar.locator('[data-pc-section="clearicon"]').click();
+  await expect(ids).toHaveText(['T-107', 'T-106']);
+  await search.clear();
+  await expect(ids).toHaveText(['T-108', 'T-107', 'T-106']);
+});
