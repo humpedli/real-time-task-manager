@@ -26,6 +26,7 @@
       @case ('board') {
         <app-task-board
           (edit)="taskDialog.set({ type: 'edit', task: $event })"
+          (remove)="taskDialog.set({ type: 'delete', task: $event })"
           (taskMoved)="store.moveTask($event.task, $event.status)"
           [tasks]="filteredTasks()"
         />
@@ -33,6 +34,7 @@
       @case ('list') {
         <app-task-list
           (edit)="taskDialog.set({ type: 'edit', task: $event })"
+          (remove)="taskDialog.set({ type: 'delete', task: $event })"
           (taskMoved)="store.moveTask($event.task, $event.status)"
           [tasks]="filteredTasks()"
         />
@@ -41,11 +43,19 @@
   }
 </div>
 
-@let activeDialog = taskDialog();
-
-@if (activeDialog && activeDialog.type !== 'delete') {
-  <app-task-form-dialog
-    (closed)="taskDialog.set(null)"
-    [task]="activeDialog.type === 'edit' ? activeDialog.task : null"
-  />
+@if (taskDialog(); as activeDialog) {
+  @switch (activeDialog.type) {
+    @case ('delete') {
+      <app-task-delete-dialog
+        (closed)="taskDialog.set(null)"
+        [task]="activeDialog.task"
+      />
+    }
+    @default {
+      <app-task-form-dialog
+        (closed)="taskDialog.set(null)"
+        [task]="activeDialog.type === 'edit' ? activeDialog.task : null"
+      />
+    }
+  }
 }

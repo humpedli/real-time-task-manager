@@ -8,6 +8,7 @@ import { TaskStatus } from '@task-manager/contracts';
 import { ButtonDirective } from 'primeng/button';
 import { TaskFormDialogComponent } from './components/task-form-dialog/task-form-dialog.component';
 import { TaskDialog } from './models/task-dialog.type';
+import { TaskDeleteDialogComponent } from './components/task-delete-dialog/task-delete-dialog.component';
 
 @Component({
   selector: 'app-tasks-page',
@@ -17,6 +18,7 @@ import { TaskDialog } from './models/task-dialog.type';
     TaskToolbarComponent,
     ButtonDirective,
     TaskFormDialogComponent,
+    TaskDeleteDialogComponent,
   ],
   providers: [TasksStore],
   templateUrl: './tasks-page.component.html',

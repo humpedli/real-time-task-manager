@@ -1,14 +1,16 @@
 import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, Observable, tap } from 'rxjs';
-import type {
+import {
   CreateTaskRequest,
   Task,
   TaskStatus,
+  TaskVersionConflictSchema,
   UpdateTaskRequest,
 } from '@task-manager/contracts';
 import { TasksApiService } from './tasks-api.service';
 import type { TaskViewModel } from '../models/task-view.model';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Service({ autoProvided: false })
 export class TasksStore {
@@ -56,9 +58,21 @@ export class TasksStore {
   }
 
   update(id: number, request: UpdateTaskRequest): Observable<Task> {
-    return this.api
-      .update(id, request)
-      .pipe(tap((task) => this.applyTask(task)));
+    return this.api.update(id, request).pipe(
+      tap({
+        next: (task) => this.applyTask(task),
+        error: (error) => this.handleMutationError(id, error),
+      }),
+    );
+  }
+
+  remove(id: number, version: number): Observable<void> {
+    return this.api.remove(id, version).pipe(
+      tap({
+        next: () => this.removeTask(id),
+        error: (error) => this.handleMutationError(id, error),
+      }),
+    );
   }
 
   moveTask(task: Task, status: TaskStatus): void {
@@ -102,5 +116,28 @@ export class TasksStore {
       next.delete(id);
       return next;
     });
+  }
+
+  private handleMutationError(id: number, error: unknown): void {
+    if (!(error instanceof HttpErrorResponse)) {
+      return;
+    }
+
+    if (error.status === 404) {
+      this.removeTask(id);
+      return;
+    }
+
+    if (error.status === 409) {
+      const conflict = TaskVersionConflictSchema.safeParse(error.error);
+
+      if (conflict.success && conflict.data.currentTask.id === id) {
+        this.applyTask(conflict.data.currentTask);
+      }
+    }
+  }
+
+  private removeTask(id: number): void {
+    this._tasks.update((tasks) => tasks.filter((task) => task.id !== id));
   }
 }

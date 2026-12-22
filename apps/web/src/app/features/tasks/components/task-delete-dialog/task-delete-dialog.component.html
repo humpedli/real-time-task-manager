@@ -1,0 +1,90 @@
+@let deleting = state() === 'deleting';
+
+<p-dialog
+  (onHide)="closed.emit()"
+  (visibleChange)="visible.set($event)"
+  [closable]="!deleting"
+  [closeOnEscape]="!deleting"
+  [draggable]="false"
+  [modal]="true"
+  [resizable]="false"
+  [visible]="visible()"
+  closeAriaLabel="Close"
+  header="Delete task"
+  styleClass="w-full max-w-md mx-4"
+>
+  <div class="flex flex-col gap-4 py-2">
+    <p class="font-semibold wrap-anywhere">
+      T-{{ task().id }} — {{ task().title }}
+    </p>
+
+    @switch (state()) {
+      @case ('not-found') {
+        <p-message icon="pi pi-info-circle" severity="info">
+          This task has already been deleted.
+        </p-message>
+      }
+
+      @case ('conflict') {
+        <p-message icon="pi pi-exclamation-triangle" severity="warn">
+          This task has been modified by another user. Review the latest changes
+          before deleting it.
+        </p-message>
+      }
+
+      @default {
+        <p>Are you sure you want to delete this task?</p>
+
+        <p class="flex items-center gap-2 text-sm text-muted-color">
+          <i aria-hidden="true" class="pi pi-exclamation-triangle"></i>
+          This action cannot be undone.
+        </p>
+
+        @if (state() === 'error') {
+          <p-message icon="pi pi-times-circle" severity="error">
+            Failed to delete task. Please try again.
+          </p-message>
+        }
+      }
+    }
+  </div>
+  <ng-template #footer>
+    @if (canDelete() || deleting) {
+      <button
+        (click)="visible.set(false)"
+        [disabled]="deleting"
+        pButton
+        severity="secondary"
+        type="button"
+        variant="text"
+      >
+        Cancel
+      </button>
+
+      <button
+        (click)="remove()"
+        [disabled]="deleting"
+        pButton
+        severity="danger"
+        type="button"
+      >
+        @if (deleting) {
+          <i aria-hidden="true" class="pi pi-spin pi-spinner"></i>
+        } @else {
+          <i aria-hidden="true" class="pi pi-trash"></i>
+        }
+
+        Delete
+      </button>
+    } @else {
+      <button
+        (click)="visible.set(false)"
+        pButton
+        severity="secondary"
+        type="button"
+      >
+        Close
+      </button>
+    }
+  </ng-template>
+</p-dialog>

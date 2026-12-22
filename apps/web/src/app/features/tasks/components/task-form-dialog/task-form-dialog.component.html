@@ -135,6 +135,13 @@
     >
       @if (taskForm().submitting()) {
         <i aria-hidden="true" class="pi pi-spin pi-spinner"></i>
+      } @else {
+        <i
+          [class.pi-check]="task()"
+          [class.pi-plus]="!task()"
+          aria-hidden="true"
+          class="pi"
+        ></i>
       }
 
       {{ task() ? 'Save changes' : 'Create task' }}

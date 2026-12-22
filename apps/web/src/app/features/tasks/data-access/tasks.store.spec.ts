@@ -1,7 +1,12 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { type Task, TaskStatus } from '@task-manager/contracts';
+import {
+  type Task,
+  TaskStatus,
+  type TaskVersionConflict,
+} from '@task-manager/contracts';
 import { TasksApiService } from './tasks-api.service';
 import { TasksStore } from './tasks.store';
 
@@ -11,6 +16,7 @@ describe('TasksStore', () => {
   const api = {
     findAll: vi.fn<TasksApiService['findAll']>(),
     create: vi.fn<TasksApiService['create']>(),
+    remove: vi.fn<TasksApiService['remove']>(),
     update: vi.fn<TasksApiService['update']>(),
   };
 
@@ -180,6 +186,94 @@ describe('TasksStore', () => {
         error,
       );
       expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+    });
+  });
+
+  describe('remove', () => {
+    it('should wait for confirmation before removing only the matching task', async () => {
+      const other = { ...task, id: 107 };
+      loadTasks(task, other);
+      const response = new Subject<void>();
+      api.remove.mockReturnValue(response);
+
+      const result = firstValueFrom(store.remove(task.id, task.version));
+      expect(api.remove).toHaveBeenCalledExactlyOnceWith(task.id, task.version);
+      expect(store.tasks().map((item) => item.id)).toEqual([task.id, other.id]);
+
+      response.next();
+      await result;
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+    });
+  });
+
+  describe.each(['update', 'remove'] as const)('%s failures', (operation) => {
+    const other = { ...task, id: 107 };
+    const latest = { ...task, title: 'Updated elsewhere', version: 2 };
+    const conflict: TaskVersionConflict = {
+      statusCode: 409,
+      error: 'Conflict',
+      message: 'This task has been modified by another user.',
+      code: 'TASK_VERSION_CONFLICT',
+      currentTask: latest,
+    };
+
+    async function expectFailure(status: number, body?: unknown) {
+      const error = new HttpErrorResponse({ status, error: body });
+      api[operation].mockReturnValue(throwError(() => error));
+      const result =
+        operation === 'remove'
+          ? firstValueFrom(store.remove(task.id, task.version))
+          : firstValueFrom(
+              store.update(task.id, {
+                version: task.version,
+                title: 'My draft',
+              }),
+            );
+      await expect(result).rejects.toBe(error);
+    }
+
+    it('should remove only the missing task on 404', async () => {
+      loadTasks(task, other);
+      await expectFailure(404);
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+    });
+
+    it('should apply the conflicting version without reloading the list', async () => {
+      loadTasks(task, other);
+      await expectFailure(409, conflict);
+      expect(store.tasks()).toEqual([
+        { ...latest, pending: false },
+        { ...other, pending: false },
+      ]);
+      expect(api.findAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('should ignore a conflict older than the stored version', async () => {
+      const newer = { ...task, version: 3 };
+      loadTasks(newer);
+      await expectFailure(409, conflict);
+      expect(store.tasks()).toEqual([{ ...newer, pending: false }]);
+    });
+
+    it.each([
+      {
+        reason: 'malformed conflict',
+        status: 409,
+        body: { currentTask: latest },
+      },
+      {
+        reason: 'conflict for another task',
+        status: 409,
+        body: { ...conflict, currentTask: { ...latest, id: other.id } },
+      },
+      { reason: 'server failure', status: 500, body: undefined },
+    ])('should preserve tasks on $reason', async ({ status, body }) => {
+      loadTasks(task, other);
+      await expectFailure(status, body);
+      expect(store.tasks()).toEqual([
+        { ...task, pending: false },
+        { ...other, pending: false },
+      ]);
     });
   });
 

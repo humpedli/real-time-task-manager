@@ -72,6 +72,9 @@ test('should preserve the list draft on conflict and discard it on cancel', asyn
     route.fulfill({
       status: 409,
       json: {
+        statusCode: 409,
+        error: 'Conflict',
+        message: 'This task has been modified by another user.',
         code: 'TASK_VERSION_CONFLICT',
         currentTask: { ...task, version: 8, title: 'Updated elsewhere' },
       },
@@ -88,7 +91,7 @@ test('should preserve the list draft on conflict and discard it on cancel', asyn
   await expect(title).toHaveValue('My draft');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(task.title)).toBeVisible();
+  await expect(page.getByText('Updated elsewhere')).toBeVisible();
   await page.getByRole('button', { name: 'New task' }).click();
   await expect(title).toHaveValue('');
   await expect(dialog.getByRole('alert')).toHaveCount(0);
