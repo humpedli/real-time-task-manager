@@ -4,6 +4,7 @@ import { defer, EMPTY, finalize, Observable, tap } from 'rxjs';
 import {
   CreateTaskRequest,
   Task,
+  TaskEvent,
   TaskStatus,
   TaskVersionConflictSchema,
   UpdateTaskRequest,
@@ -11,10 +12,13 @@ import {
 import { TasksApiService } from './tasks-api.service';
 import type { TaskViewModel } from '../models/task-view.model';
 import { HttpErrorResponse } from '@angular/common/http';
+import { TasksWebsocketService } from './tasks-websocket.service';
+import { TaskWebsocketEvent } from '../models/task-websocket-event.type';
 
 @Service({ autoProvided: false })
 export class TasksStore {
   private readonly api = inject(TasksApiService);
+  private readonly websocket = inject(TasksWebsocketService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly _loading = signal(false);
@@ -36,6 +40,12 @@ export class TasksStore {
       pending: pending.has(task.id),
     }));
   });
+
+  constructor() {
+    this.websocket.events$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((message) => this.applyEvent(message));
+  }
 
   load(): void {
     this._loading.set(true);
@@ -89,6 +99,19 @@ export class TasksStore {
         finalize(() => this.clearPendingStatus(task.id)),
       );
     });
+  }
+
+  private applyEvent(message: TaskWebsocketEvent): void {
+    switch (message.event) {
+      case TaskEvent.CREATED:
+      case TaskEvent.UPDATED:
+        this.applyTask(message.data);
+        break;
+
+      case TaskEvent.DELETED:
+        this.removeTask(message.data.id);
+        break;
+    }
   }
 
   private applyTask(input: Task): void {

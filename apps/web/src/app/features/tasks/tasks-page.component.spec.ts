@@ -3,11 +3,12 @@ import { By } from '@angular/platform-browser';
 import { type Task, TaskStatus } from '@task-manager/contracts';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
-import { of, throwError } from 'rxjs';
+import { EMPTY, of, throwError } from 'rxjs';
 import { TaskBoardComponent } from './components/task-board/task-board.component';
 import { vi } from 'vitest';
 import { TaskToolbarComponent } from './components/task-toolbar/task-toolbar.component';
 import { TasksApiService } from './data-access/tasks-api.service';
+import { TasksWebsocketService } from './data-access/tasks-websocket.service';
 import { TasksPageComponent } from './tasks-page.component';
 
 describe('TasksPageComponent', () => {
@@ -50,6 +51,7 @@ describe('TasksPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         MessageService,
+        { provide: TasksWebsocketService, useValue: { events$: EMPTY } },
         { provide: TasksApiService, useValue: { findAll, update } },
       ],
     });

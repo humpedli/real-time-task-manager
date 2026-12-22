@@ -1,3 +1,5 @@
+import { EMPTY } from 'rxjs';
+import { WebsocketService } from './core/websocket';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
@@ -8,7 +10,14 @@ describe('AppComponent', () => {
   it('should redirect unknown paths to the tasks page', async () => {
     TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideRouter(appRoutes), MessageService],
+      providers: [
+        provideRouter(appRoutes),
+        MessageService,
+        {
+          provide: WebsocketService,
+          useValue: { connectionStatus: () => 'connected', on: () => EMPTY },
+        },
+      ],
     });
 
     const fixture = TestBed.createComponent(AppComponent);

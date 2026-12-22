@@ -4,14 +4,18 @@ import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import {
   type Task,
+  TaskEvent,
   TaskStatus,
   type TaskVersionConflict,
 } from '@task-manager/contracts';
 import { TasksApiService } from './tasks-api.service';
+import type { TaskWebsocketEvent } from '../models/task-websocket-event.type';
+import { TasksWebsocketService } from './tasks-websocket.service';
 import { TasksStore } from './tasks.store';
 
 describe('TasksStore', () => {
   let store: TasksStore;
+  let events$: Subject<TaskWebsocketEvent>;
 
   const api = {
     findAll: vi.fn<TasksApiService['findAll']>(),
@@ -37,10 +41,83 @@ describe('TasksStore', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    events$ = new Subject<TaskWebsocketEvent>();
     TestBed.configureTestingModule({
-      providers: [TasksStore, { provide: TasksApiService, useValue: api }],
+      providers: [
+        TasksStore,
+        { provide: TasksWebsocketService, useValue: { events$ } },
+        { provide: TasksApiService, useValue: api },
+      ],
     });
     store = TestBed.inject(TasksStore);
+  });
+
+  describe('WebSocket events', () => {
+    const other = { ...task, id: 105 };
+    const updated = { ...task, version: 2, status: TaskStatus.DONE };
+
+    it('should prepend a newly created task', () => {
+      loadTasks(other);
+      events$.next({ event: TaskEvent.CREATED, data: task });
+      expect(store.tasks()).toEqual([
+        { ...task, pending: false },
+        { ...other, pending: false },
+      ]);
+    });
+
+    it('should update only the matching task in place', () => {
+      loadTasks(other, task);
+      events$.next({ event: TaskEvent.UPDATED, data: updated });
+      expect(store.tasks()).toEqual([
+        { ...other, pending: false },
+        { ...updated, pending: false },
+      ]);
+    });
+
+    it('should remove only the deleted task', () => {
+      loadTasks(task, other);
+      events$.next({ event: TaskEvent.DELETED, data: { id: task.id } });
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+    });
+
+    it.each([1, 2])(
+      'should ignore version %i when version 2 is already stored',
+      (version) => {
+        loadTasks(updated);
+        events$.next({ event: TaskEvent.UPDATED, data: { ...task, version } });
+        expect(store.tasks()).toEqual([{ ...updated, pending: false }]);
+      },
+    );
+
+    it.each(['HTTP', 'WebSocket'])(
+      'should keep a single task when %s arrives first',
+      async (first) => {
+        loadTasks();
+        const response = new Subject<Task>();
+        api.create.mockReturnValue(response);
+        const saved = firstValueFrom(store.create({ title: task.title }));
+        const broadcast = () =>
+          events$.next({ event: TaskEvent.CREATED, data: task });
+
+        if (first === 'HTTP') {
+          response.next(task);
+          broadcast();
+        } else {
+          broadcast();
+          response.next(task);
+        }
+
+        await saved;
+        expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+      },
+    );
+
+    it('should stop listening when the store is destroyed', () => {
+      loadTasks(task);
+      TestBed.resetTestingModule();
+      events$.next({ event: TaskEvent.DELETED, data: { id: task.id } });
+      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+    });
   });
 
   describe('load', () => {
