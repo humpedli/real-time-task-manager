@@ -16,6 +16,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
       useFactory: (config: ConfigService) => ({
         ...getDatabaseConfig(config),
         autoLoadEntities: true,
+        migrationsRun: config.get<string>('RUN_MIGRATIONS') === 'true',
       }),
     }),
     TasksModule,

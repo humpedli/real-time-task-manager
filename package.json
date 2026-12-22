@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
+    "test:integration": "vitest run --config apps/api/vitest.config.mts --mode integration",
     "typeorm": "tsx --tsconfig apps/api/tsconfig.app.json --env-file=.env ./node_modules/typeorm/cli.js",
     "migration:show": "npm run typeorm -- migration:show -d apps/api/src/database/data-source.ts",
     "migration:run": "npm run typeorm -- migration:run -d apps/api/src/database/data-source.ts",
@@ -64,6 +65,7 @@
     "@schematics/angular": "22.3.2",
     "@swc/helpers": "~0.5.18",
     "@tailwindcss/postcss": "^4.3.5",
+    "@testcontainers/postgresql": "^12.2.3",
     "@types/node": "^26.6.12",
     "@typescript-eslint/utils": "^8.58.0",
     "@vitest/coverage-v8": "^5.1.2",

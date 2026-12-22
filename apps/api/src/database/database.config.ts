@@ -1,5 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import type { DataSourceOptions } from 'typeorm';
+import { migrations } from './migrations';
 
 export function getDatabaseConfig(config: ConfigService): DataSourceOptions {
   return {
@@ -10,5 +11,6 @@ export function getDatabaseConfig(config: ConfigService): DataSourceOptions {
     password: config.getOrThrow<string>('POSTGRES_PASSWORD'),
     database: config.getOrThrow<string>('POSTGRES_DB'),
     synchronize: false,
+    migrations,
   };
 }
