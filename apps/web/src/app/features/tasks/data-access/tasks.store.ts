@@ -1,6 +1,14 @@
 import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { defer, EMPTY, finalize, Observable, tap } from 'rxjs';
+import {
+  catchError,
+  defer,
+  EMPTY,
+  finalize,
+  Observable,
+  Subscription,
+  tap,
+} from 'rxjs';
 import {
   CreateTaskRequest,
   Task,
@@ -9,17 +17,27 @@ import {
   TaskVersionConflictSchema,
   UpdateTaskRequest,
 } from '@task-manager/contracts';
+import { NotificationService } from '../../../core/notifications/notification.service';
+import { getTaskError } from '../utils/get-task-error';
 import { TasksApiService } from './tasks-api.service';
 import type { TaskViewModel } from '../models/task-view.model';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TasksWebsocketService } from './tasks-websocket.service';
 import { TaskWebsocketEvent } from '../models/task-websocket-event.type';
 
+type TaskChange = { type: 'save'; task: Task } | { type: 'remove'; id: number };
+
 @Service({ autoProvided: false })
 export class TasksStore {
+  private readonly notifications = inject(NotificationService);
   private readonly api = inject(TasksApiService);
   private readonly websocket = inject(TasksWebsocketService);
   private readonly destroyRef = inject(DestroyRef);
+
+  private loadSubscription?: Subscription;
+  private hasLoaded = false;
+  private bufferedChanges: TaskChange[] | null = null;
+  private readonly deletedTaskIds = new Set<number>();
 
   private readonly _loading = signal(false);
   readonly loading = this._loading.asReadonly();
@@ -45,21 +63,46 @@ export class TasksStore {
     this.websocket.events$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((message) => this.applyEvent(message));
+
+    this.websocket.connected$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.load());
   }
 
   load(): void {
-    this._loading.set(true);
-    this._error.set(null);
+    this.loadSubscription?.unsubscribe();
 
-    this.api
+    this._loading.set(!this.hasLoaded);
+    this._error.set(null);
+    this.bufferedChanges = [];
+
+    this.loadSubscription = this.api
       .findAll()
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this._loading.set(false)),
       )
       .subscribe({
-        next: (tasks) => this._tasks.set(tasks),
-        error: () => this._error.set('Failed to load tasks.'),
+        next: (tasks) => {
+          this._tasks.set(
+            tasks.filter((task) => !this.deletedTaskIds.has(task.id)),
+          );
+          this.hasLoaded = true;
+          this.applyBufferedChanges();
+        },
+        error: () => {
+          this.bufferedChanges = null;
+
+          if (this.hasLoaded) {
+            this.notifications.warn(
+              'Synchronization failed',
+              'Tasks may be out of date. Refresh the page to try again.',
+            );
+            return;
+          }
+
+          this._error.set('Failed to load tasks.');
+        },
       });
   }
 
@@ -96,9 +139,35 @@ export class TasksStore {
       );
 
       return this.update(task.id, { status, version: task.version }).pipe(
+        catchError((error: unknown) => {
+          this.handleMoveError(task.id, error);
+          return EMPTY;
+        }),
         finalize(() => this.clearPendingStatus(task.id)),
       );
     });
+  }
+
+  private handleMoveError(taskId: number, error: unknown): void {
+    switch (getTaskError(error)) {
+      case 'not-found':
+        this.notifications.info(
+          'Task deleted',
+          `T-${taskId} has already been deleted.`,
+        );
+        return;
+      case 'conflict':
+        this.notifications.warn(
+          'Task modified',
+          `T-${taskId} was modified by another user. Review the latest changes.`,
+        );
+        return;
+      default:
+        this.notifications.error(
+          'Status update failed',
+          `Could not update T-${taskId}. Please try again.`,
+        );
+    }
   }
 
   private applyEvent(message: TaskWebsocketEvent): void {
@@ -115,6 +184,12 @@ export class TasksStore {
   }
 
   private applyTask(input: Task): void {
+    if (this.deletedTaskIds.has(input.id)) {
+      return;
+    }
+
+    this.bufferedChanges?.push({ type: 'save', task: input });
+
     this._tasks.update((tasks) => {
       const existing = tasks.find((task) => task.id === input.id);
 
@@ -158,6 +233,23 @@ export class TasksStore {
   }
 
   private removeTask(id: number): void {
+    this.deletedTaskIds.add(id);
+
+    this.bufferedChanges?.push({ type: 'remove', id });
+
     this._tasks.update((tasks) => tasks.filter((task) => task.id !== id));
+  }
+
+  private applyBufferedChanges(): void {
+    const changes = this.bufferedChanges ?? [];
+    this.bufferedChanges = null;
+
+    for (const change of changes) {
+      if (change.type === 'save') {
+        this.applyTask(change.task);
+      } else {
+        this.removeTask(change.id);
+      }
+    }
   }
 }

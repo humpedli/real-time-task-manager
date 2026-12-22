@@ -8,6 +8,7 @@ import {
   TaskStatus,
   type TaskVersionConflict,
 } from '@task-manager/contracts';
+import { NotificationService } from '../../../core/notifications/notification.service';
 import { TasksApiService } from './tasks-api.service';
 import type { TaskWebsocketEvent } from '../models/task-websocket-event.type';
 import { TasksWebsocketService } from './tasks-websocket.service';
@@ -15,6 +16,12 @@ import { TasksStore } from './tasks.store';
 
 describe('TasksStore', () => {
   let store: TasksStore;
+  let connected$: Subject<void>;
+  const notifications = {
+    info: vi.fn<NotificationService['info']>(),
+    warn: vi.fn<NotificationService['warn']>(),
+    error: vi.fn<NotificationService['error']>(),
+  };
   let events$: Subject<TaskWebsocketEvent>;
 
   const api = {
@@ -41,11 +48,13 @@ describe('TasksStore', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    connected$ = new Subject<void>();
     events$ = new Subject<TaskWebsocketEvent>();
     TestBed.configureTestingModule({
       providers: [
         TasksStore,
-        { provide: TasksWebsocketService, useValue: { events$ } },
+        { provide: NotificationService, useValue: notifications },
+        { provide: TasksWebsocketService, useValue: { events$, connected$ } },
         { provide: TasksApiService, useValue: api },
       ],
     });
@@ -120,7 +129,111 @@ describe('TasksStore', () => {
     });
   });
 
+  describe('late responses and events after deletion', () => {
+    const other = { ...task, id: 105 };
+    const updated = { ...task, version: 2, status: TaskStatus.DONE };
+
+    it('should ignore a late POST response even if the task was never visible', async () => {
+      loadTasks(other);
+      const response = new Subject<Task>();
+      api.create.mockReturnValue(response);
+      const saved = firstValueFrom(store.create({ title: task.title }));
+
+      events$.next({ event: TaskEvent.DELETED, data: { id: task.id } });
+      response.next(task);
+
+      await expect(saved).resolves.toEqual(task);
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+    });
+
+    it('should ignore a late PATCH response after a WebSocket deletion and reconnect', async () => {
+      loadTasks(task, other);
+      const response = new Subject<Task>();
+      api.update.mockReturnValue(response);
+      const saved = firstValueFrom(
+        store.update(task.id, {
+          version: task.version,
+          status: updated.status,
+        }),
+      );
+
+      events$.next({ event: TaskEvent.UPDATED, data: updated });
+      events$.next({ event: TaskEvent.DELETED, data: { id: task.id } });
+      api.findAll.mockReturnValueOnce(of([other]));
+      connected$.next();
+      response.next(updated);
+
+      await expect(saved).resolves.toEqual(updated);
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+    });
+
+    it.each([
+      { event: TaskEvent.CREATED, data: task },
+      { event: TaskEvent.UPDATED, data: updated },
+    ] as const)(
+      'should ignore a late $event after a successful HTTP DELETE',
+      async ({ event, data }) => {
+        loadTasks(task, other);
+        api.remove.mockReturnValue(of(undefined));
+        await firstValueFrom(store.remove(task.id, task.version));
+
+        events$.next({ event, data });
+
+        expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+      },
+    );
+
+    it('should filter a previously deleted task from a stale reconnect snapshot', () => {
+      loadTasks(task);
+      events$.next({ event: TaskEvent.DELETED, data: { id: task.id } });
+      api.findAll.mockReturnValueOnce(of([updated, other]));
+
+      connected$.next();
+
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+    });
+  });
+
   describe('load', () => {
+    it('should keep loading when a connection replaces the initial request', () => {
+      const first = new Subject<Task[]>();
+      const second = new Subject<Task[]>();
+      api.findAll.mockReturnValueOnce(first).mockReturnValueOnce(second);
+      store.load();
+      connected$.next();
+
+      expect(first.observed).toBe(false);
+      expect(store.loading()).toBe(true);
+      second.next([task]);
+      second.complete();
+      expect(store.loading()).toBe(false);
+      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+    });
+
+    it('should preserve tasks after a failed refresh and retry on the next connection', () => {
+      loadTasks(task);
+      const refresh = new Subject<Task[]>();
+      api.findAll.mockReturnValueOnce(refresh).mockReturnValueOnce(of([]));
+      connected$.next();
+      expect(store.loading()).toBe(false);
+      refresh.error(new Error('Offline'));
+
+      expect(store.error()).toBeNull();
+      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+      expect(notifications.warn).toHaveBeenCalledOnce();
+      connected$.next();
+      expect(store.tasks()).toEqual([]);
+    });
+
+    it('should treat a previously loaded empty list as a background refresh', () => {
+      loadTasks();
+      api.findAll.mockReturnValue(throwError(() => new Error()));
+      connected$.next();
+
+      expect(store.error()).toBeNull();
+      expect(notifications.warn).toHaveBeenCalledOnce();
+    });
+
     it('should expose loaded tasks without pending changes', () => {
       loadTasks(task);
 
@@ -148,6 +261,7 @@ describe('TasksStore', () => {
       store.load();
 
       expect(store.error()).toBe('Failed to load tasks.');
+      expect(notifications.warn).not.toHaveBeenCalled();
       expect(store.loading()).toBe(false);
       expect(store.tasks()).toEqual([]);
     });
@@ -166,6 +280,118 @@ describe('TasksStore', () => {
       retry.next([task]);
       retry.complete();
       expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+    });
+  });
+
+  describe('changes during a pending GET', () => {
+    const updated = { ...task, version: 2, status: TaskStatus.DONE };
+    const other = { ...task, id: 105 };
+    let response: Subject<Task[]>;
+
+    beforeEach(() => {
+      response = new Subject<Task[]>();
+    });
+
+    function startLoad() {
+      api.findAll.mockReturnValueOnce(response);
+      store.load();
+    }
+
+    function finishLoad(...snapshot: Task[]) {
+      response.next(snapshot);
+      response.complete();
+    }
+
+    it('should merge a WebSocket creation into the initial snapshot without another GET', () => {
+      startLoad();
+      events$.next({ event: TaskEvent.CREATED, data: task });
+      finishLoad(other);
+
+      expect(store.tasks()).toEqual([
+        { ...task, pending: false },
+        { ...other, pending: false },
+      ]);
+      expect(api.findAll).toHaveBeenCalledOnce();
+    });
+
+    it('should retain a successful POST without a WebSocket echo', async () => {
+      startLoad();
+      api.create.mockReturnValue(of(task));
+      await firstValueFrom(store.create({ title: task.title }));
+      finishLoad();
+
+      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+    });
+
+    it('should retain a successful PATCH when the GET returns an older version', async () => {
+      loadTasks(task);
+      startLoad();
+      api.update.mockReturnValue(of(updated));
+      await firstValueFrom(
+        store.update(task.id, {
+          version: task.version,
+          status: updated.status,
+        }),
+      );
+      finishLoad(task);
+
+      expect(store.tasks()).toEqual([{ ...updated, pending: false }]);
+    });
+
+    it('should keep a task deleted by HTTP out of a stale snapshot', async () => {
+      loadTasks(task);
+      startLoad();
+      api.remove.mockReturnValue(of(undefined));
+      await firstValueFrom(store.remove(task.id, task.version));
+      finishLoad(task, other);
+
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+    });
+
+    it('should replay HTTP and WebSocket changes in order during a reconnect', async () => {
+      loadTasks();
+      api.findAll.mockReturnValueOnce(response);
+      connected$.next();
+      api.create.mockReturnValue(of(task));
+      await firstValueFrom(store.create({ title: task.title }));
+      events$.next({ event: TaskEvent.CREATED, data: task });
+      events$.next({ event: TaskEvent.UPDATED, data: updated });
+      expect(store.tasks()).toEqual([{ ...updated, pending: false }]);
+
+      events$.next({ event: TaskEvent.DELETED, data: { id: task.id } });
+      expect(store.tasks()).toEqual([]);
+      finishLoad(task, other);
+
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+    });
+
+    it('should keep a newer snapshot version when replaying an older update', () => {
+      const latest = { ...updated, version: 3, title: 'Recheck shelf labels' };
+      startLoad();
+      events$.next({ event: TaskEvent.UPDATED, data: updated });
+      finishLoad(latest);
+
+      expect(store.tasks()).toEqual([{ ...latest, pending: false }]);
+    });
+
+    it('should discard changes from a cancelled GET before the next snapshot', () => {
+      startLoad();
+      events$.next({ event: TaskEvent.CREATED, data: task });
+      loadTasks(other);
+      finishLoad(task);
+
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+    });
+
+    it('should preserve live changes on failure without replaying them on retry', () => {
+      loadTasks();
+      startLoad();
+      events$.next({ event: TaskEvent.CREATED, data: task });
+      response.error(new Error('Offline'));
+      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+
+      loadTasks(other);
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
     });
   });
 
@@ -315,6 +541,15 @@ describe('TasksStore', () => {
       expect(store.tasks()).toEqual([{ ...other, pending: false }]);
     });
 
+    it('should ignore a late WebSocket update after a 404', async () => {
+      loadTasks(task, other);
+      await expectFailure(404);
+
+      events$.next({ event: TaskEvent.UPDATED, data: latest });
+
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+    });
+
     it('should apply the conflicting version without reloading the list', async () => {
       loadTasks(task, other);
       await expectFailure(409, conflict);
@@ -408,18 +643,19 @@ describe('TasksStore', () => {
       expect(store.error()).toBeNull();
     });
 
-    it('should propagate a failure, roll back and retry on a new subscription', async () => {
+    it('should notify, roll back and retry on a new subscription', async () => {
       loadTasks(task);
       const response = new Subject<Task>();
       const error = new HttpErrorResponse({ status: 500 });
       api.update.mockReturnValueOnce(response).mockReturnValueOnce(of(saved));
 
       const move$ = store.moveTask(task, status);
-      const result = firstValueFrom(move$);
+      const result = firstValueFrom(move$, { defaultValue: null });
       expect(store.tasks()).toEqual([{ ...task, status, pending: true }]);
 
       response.error(error);
-      await expect(result).rejects.toBe(error);
+      await expect(result).resolves.toBeNull();
+      expect(notifications.error).toHaveBeenCalledOnce();
       expect(store.tasks()).toEqual([{ ...task, pending: false }]);
       expect(store.error()).toBeNull();
 
@@ -467,16 +703,17 @@ describe('TasksStore', () => {
       const second = new Subject<Task>();
       api.update.mockReturnValueOnce(first).mockReturnValueOnce(second);
 
-      const error = vi.fn();
+      const complete = vi.fn();
       store.moveTask(task, status).subscribe();
-      store.moveTask(other, TaskStatus.IN_PROGRESS).subscribe({ error });
+      store.moveTask(other, TaskStatus.IN_PROGRESS).subscribe({ complete });
       expect(store.tasks()).toEqual([
         { ...task, status, pending: true },
         { ...other, status: TaskStatus.IN_PROGRESS, pending: true },
       ]);
 
       second.error(new Error('Network error'));
-      expect(error).toHaveBeenCalledTimes(1);
+      expect(complete).toHaveBeenCalledOnce();
+      expect(notifications.error).toHaveBeenCalledOnce();
       expect(store.tasks()).toEqual([
         { ...task, status, pending: true },
         { ...other, pending: false },

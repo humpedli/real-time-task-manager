@@ -13,6 +13,8 @@ import {
 export class TasksWebsocketService {
   private readonly websocket = inject(WebsocketService);
 
+  readonly connected$ = this.websocket.connected$;
+
   readonly events$: Observable<TaskWebsocketEvent> = merge(
     this.listen(TaskEvent.CREATED, TaskSchema),
     this.listen(TaskEvent.UPDATED, TaskSchema),

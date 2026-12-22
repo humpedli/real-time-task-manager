@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { type Task, TaskStatus } from '@task-manager/contracts';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
-import { EMPTY, of, throwError } from 'rxjs';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { TaskBoardComponent } from './components/task-board/task-board.component';
 import { vi } from 'vitest';
 import { TaskToolbarComponent } from './components/task-toolbar/task-toolbar.component';
@@ -14,6 +14,7 @@ import { TasksPageComponent } from './tasks-page.component';
 describe('TasksPageComponent', () => {
   let fixture: ComponentFixture<TasksPageComponent>;
   let element: HTMLElement;
+  let connected$: Subject<void>;
   let toolbar: TaskToolbarComponent;
   const task: Task = {
     id: 106,
@@ -46,12 +47,16 @@ describe('TasksPageComponent', () => {
   const update = vi.fn<TasksApiService['update']>();
 
   beforeEach(async () => {
+    connected$ = new Subject<void>();
     update.mockReset();
     findAll.mockReset().mockReturnValue(of(tasks));
     TestBed.configureTestingModule({
       providers: [
         MessageService,
-        { provide: TasksWebsocketService, useValue: { events$: EMPTY } },
+        {
+          provide: TasksWebsocketService,
+          useValue: { events$: EMPTY, connected$ },
+        },
         { provide: TasksApiService, useValue: { findAll, update } },
       ],
     });
@@ -66,6 +71,23 @@ describe('TasksPageComponent', () => {
   it('should open the board by default', () => {
     expect(element.querySelector('app-task-board')).toBeTruthy();
     expect(element.querySelector('app-task-list')).toBeNull();
+  });
+
+  it('should keep the board visible and warn once when a reconnect refresh fails', async () => {
+    const toast = vi.spyOn(TestBed.inject(MessageService), 'add');
+    const board = element.querySelector('app-task-board');
+    expect(board).toBeTruthy();
+    findAll.mockReturnValueOnce(throwError(() => new Error('Offline')));
+
+    connected$.next();
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-task-board')).toBe(board);
+    expect(toast).toHaveBeenCalledExactlyOnceWith({
+      severity: 'warn',
+      summary: 'Synchronization failed',
+      detail: expect.stringContaining('Tasks may be out of date'),
+    });
   });
 
   it.each([

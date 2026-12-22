@@ -14,6 +14,8 @@ export class WebsocketService implements OnDestroy {
 
   readonly connectionStatus = this._connectionStatus.asReadonly();
 
+  readonly connected$ = this.on('connect');
+
   constructor() {
     const handleDisconnection = () => {
       this._connectionStatus.set(

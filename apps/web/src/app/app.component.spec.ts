@@ -15,7 +15,11 @@ describe('AppComponent', () => {
         MessageService,
         {
           provide: WebsocketService,
-          useValue: { connectionStatus: () => 'connected', on: () => EMPTY },
+          useValue: {
+            connectionStatus: () => 'connected',
+            connected$: EMPTY,
+            on: () => EMPTY,
+          },
         },
       ],
     });
