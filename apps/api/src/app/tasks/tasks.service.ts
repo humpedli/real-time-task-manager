@@ -5,19 +5,23 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type {
+import {
   CreateTaskRequest,
   Task,
+  TaskDeleted,
+  TaskEvent,
   TaskVersionConflict,
   UpdateTaskRequest,
 } from '@task-manager/contracts';
 import { TaskEntity } from './task.entity';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class TasksService {
   constructor(
     @InjectRepository(TaskEntity)
     private readonly taskRepository: Repository<TaskEntity>,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async findAll(): Promise<Task[]> {
@@ -39,7 +43,11 @@ export class TasksService {
 
     const savedEntity = await this.taskRepository.save(entity);
 
-    return this.toTask(savedEntity);
+    const task = this.toTask(savedEntity);
+
+    this.eventEmitter.emit(TaskEvent.CREATED, task);
+
+    return task;
   }
 
   async update(id: number, request: UpdateTaskRequest): Promise<Task> {
@@ -65,9 +73,12 @@ export class TasksService {
       return this.handleVersionConflict(id);
     }
 
-    const [updatedTask] = result.raw as TaskEntity[];
+    const [updatedEntity] = result.raw as TaskEntity[];
+    const task = this.toTask(updatedEntity);
 
-    return this.toTask(updatedTask);
+    this.eventEmitter.emit(TaskEvent.UPDATED, task);
+
+    return task;
   }
 
   async remove(id: number, version: number): Promise<void> {
@@ -79,6 +90,8 @@ export class TasksService {
     if (result.affected === 0) {
       return this.handleVersionConflict(id);
     }
+
+    this.eventEmitter.emit(TaskEvent.DELETED, { id } satisfies TaskDeleted);
   }
 
   private toTask(entity: TaskEntity): Task {

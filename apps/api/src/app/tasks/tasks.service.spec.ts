@@ -1,7 +1,8 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TaskStatus } from '@task-manager/contracts';
+import { TaskEvent, TaskStatus } from '@task-manager/contracts';
 import { TaskEntity } from './task.entity';
 import { TasksService } from './tasks.service';
 import { ConflictException, NotFoundException } from '@nestjs/common';
@@ -9,6 +10,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 describe('TasksService', () => {
   let service: TasksService;
 
+  const emit = vi.fn<EventEmitter2['emit']>();
   const repository = {
     create: vi.fn(),
     save: vi.fn(),
@@ -38,6 +40,7 @@ describe('TasksService', () => {
     const module = await Test.createTestingModule({
       providers: [
         TasksService,
+        { provide: EventEmitter2, useValue: { emit } },
         {
           provide: getRepositoryToken(TaskEntity),
           useValue: repository,
@@ -55,6 +58,7 @@ describe('TasksService', () => {
       const result = await service.findAll();
 
       expect(result).toEqual([]);
+      expect(emit).not.toHaveBeenCalled();
     });
 
     it('should request tasks in descending ID order and map them', async () => {
@@ -68,6 +72,7 @@ describe('TasksService', () => {
 
       const result = await service.findAll();
 
+      expect(emit).not.toHaveBeenCalled();
       expect(repository.find).toHaveBeenCalledExactlyOnceWith({
         order: { id: 'DESC' },
       });
@@ -88,6 +93,14 @@ describe('TasksService', () => {
   });
 
   describe('create', () => {
+    it('should not emit an event if the database save fails', async () => {
+      const error = new Error('Database error');
+      repository.save.mockRejectedValue(error);
+
+      await expect(service.create(request)).rejects.toBe(error);
+      expect(emit).not.toHaveBeenCalled();
+    });
+
     it('should create and save a task', async () => {
       const entity = Object.assign(new TaskEntity(), request);
 
@@ -100,11 +113,13 @@ describe('TasksService', () => {
       expect(repository.save).toHaveBeenCalledExactlyOnceWith(entity);
     });
 
-    it('should map the saved entity to a task', async () => {
+    it('should emit and return the mapped task after saving', async () => {
       repository.create.mockReturnValue(request);
       repository.save.mockResolvedValue(savedEntity);
 
       const result = await service.create(request);
+
+      expect(emit).toHaveBeenCalledExactlyOnceWith(TaskEvent.CREATED, result);
 
       expect(result).toEqual({
         ...request,
@@ -144,6 +159,14 @@ describe('TasksService', () => {
       updatedAt: new Date('2026-12-19T11:00:00.000Z'),
     };
 
+    it('should not emit an event if the database update fails', async () => {
+      const error = new Error('Database error');
+      repository.update.mockRejectedValue(error);
+
+      await expect(service.update(1, updateRequest)).rejects.toBe(error);
+      expect(emit).not.toHaveBeenCalled();
+    });
+
     it('should update a task using its ID and version', async () => {
       repository.update.mockResolvedValue({
         affected: 1,
@@ -151,6 +174,8 @@ describe('TasksService', () => {
       });
 
       const result = await service.update(1, updateRequest);
+
+      expect(emit).toHaveBeenCalledExactlyOnceWith(TaskEvent.UPDATED, result);
 
       expect(repository.update).toHaveBeenCalledExactlyOnceWith(
         { id: 1, version: 1 },
@@ -195,6 +220,7 @@ describe('TasksService', () => {
         },
       });
 
+      expect(emit).not.toHaveBeenCalled();
       expect(repository.findOneBy).toHaveBeenCalledExactlyOnceWith({
         id: 1,
       });
@@ -211,16 +237,29 @@ describe('TasksService', () => {
       await expect(service.update(1, updateRequest)).rejects.toBeInstanceOf(
         NotFoundException,
       );
+      expect(emit).not.toHaveBeenCalled();
     });
   });
 
   describe('remove', () => {
+    it('should not emit an event if the database delete fails', async () => {
+      const error = new Error('Database error');
+      repository.delete.mockRejectedValue(error);
+
+      await expect(service.remove(1, 3)).rejects.toBe(error);
+      expect(emit).not.toHaveBeenCalled();
+    });
+
     it('should delete a task using its ID and version', async () => {
       repository.delete.mockResolvedValue({
         affected: 1,
       });
 
       await service.remove(1, 3);
+
+      expect(emit).toHaveBeenCalledExactlyOnceWith(TaskEvent.DELETED, {
+        id: 1,
+      });
 
       expect(repository.delete).toHaveBeenCalledExactlyOnceWith({
         id: 1,
@@ -255,6 +294,7 @@ describe('TasksService', () => {
         },
       });
 
+      expect(emit).not.toHaveBeenCalled();
       expect(repository.findOneBy).toHaveBeenCalledExactlyOnceWith({
         id: 1,
       });
@@ -270,6 +310,7 @@ describe('TasksService', () => {
       await expect(service.remove(1, 1)).rejects.toBeInstanceOf(
         NotFoundException,
       );
+      expect(emit).not.toHaveBeenCalled();
     });
   });
 });
