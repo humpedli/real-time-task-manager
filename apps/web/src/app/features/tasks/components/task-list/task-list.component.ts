@@ -1,6 +1,9 @@
 import { Component, computed, input, output } from '@angular/core';
 import { TableModule } from 'primeng/table';
-import { TASK_STATUS_OPTIONS } from '../../config/task-status.config';
+import {
+  TASK_STATUS_CONFIG,
+  TASK_STATUS_OPTIONS,
+} from '../../config/task-status.config';
 import type { TaskViewModel } from '../../models/task-view.model';
 import { DatePipe } from '@angular/common';
 import { Task, TaskStatus } from '@task-manager/contracts';
@@ -20,5 +23,10 @@ export class TaskListComponent {
 
   protected readonly statusOptions = TASK_STATUS_OPTIONS;
 
-  protected readonly rows = computed(() => [...this.tasks()]);
+  protected readonly rows = computed(() =>
+    this.tasks().map((task) => ({
+      ...task,
+      statusOrder: TASK_STATUS_CONFIG[task.status].order,
+    })),
+  );
 }

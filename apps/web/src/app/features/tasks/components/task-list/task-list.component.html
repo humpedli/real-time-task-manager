@@ -1,10 +1,31 @@
-<p-table [tableStyle]="{ 'min-width': '48rem' }" [value]="rows()" dataKey="id">
+<p-table
+  [sortOrder]="-1"
+  [tableStyle]="{ 'min-width': '48rem' }"
+  [value]="rows()"
+  dataKey="id"
+  sortField="id"
+>
   <ng-template #header>
     <tr>
-      <th class="w-24" scope="col">ID</th>
-      <th scope="col">Task</th>
-      <th class="w-48" scope="col">Status</th>
-      <th class="w-48" scope="col">Updated</th>
+      <th class="w-28" pSortableColumn="id" scope="col">
+        ID
+        <p-sort-icon field="id" />
+      </th>
+
+      <th pSortableColumn="title" scope="col">
+        Task
+        <p-sort-icon field="title" />
+      </th>
+
+      <th class="w-48" pSortableColumn="statusOrder" scope="col">
+        Status
+        <p-sort-icon field="statusOrder" />
+      </th>
+
+      <th class="w-48" pSortableColumn="updatedAt" scope="col">
+        Updated
+        <p-sort-icon field="updatedAt" />
+      </th>
     </tr>
   </ng-template>
 
