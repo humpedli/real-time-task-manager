@@ -1,0 +1,24 @@
+import { Component, computed, input, output } from '@angular/core';
+import { TableModule } from 'primeng/table';
+import { TASK_STATUS_OPTIONS } from '../../config/task-status.config';
+import type { TaskViewModel } from '../../models/task-view.model';
+import { DatePipe } from '@angular/common';
+import { Task, TaskStatus } from '@task-manager/contracts';
+import { Select } from 'primeng/select';
+import { FormsModule } from '@angular/forms';
+
+@Component({
+  selector: 'app-task-list',
+  imports: [TableModule, DatePipe, Select, FormsModule],
+  templateUrl: './task-list.component.html',
+  styleUrl: './task-list.component.scss',
+})
+export class TaskListComponent {
+  readonly tasks = input.required<readonly TaskViewModel[]>();
+
+  readonly taskMoved = output<{ task: Task; status: TaskStatus }>();
+
+  protected readonly statusOptions = TASK_STATUS_OPTIONS;
+
+  protected readonly rows = computed(() => [...this.tasks()]);
+}
