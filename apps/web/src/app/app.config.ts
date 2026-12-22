@@ -8,6 +8,7 @@ import Aura from '@primeuix/themes/aura';
 import { appRoutes } from './app.routes';
 import { definePreset } from '@primeuix/themes';
 import { provideHttpClient } from '@angular/common/http';
+import { MessageService } from 'primeng/api';
 
 const AppPreset = definePreset(Aura, {
   semantic: {
@@ -32,5 +33,6 @@ export const appConfig: ApplicationConfig = {
       },
     }),
     provideHttpClient(),
+    MessageService,
   ],
 };

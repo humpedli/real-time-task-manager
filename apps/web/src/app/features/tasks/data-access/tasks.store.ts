@@ -1,6 +1,6 @@
 import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, Observable, tap } from 'rxjs';
+import { defer, EMPTY, finalize, Observable, tap } from 'rxjs';
 import {
   CreateTaskRequest,
   Task,
@@ -75,23 +75,20 @@ export class TasksStore {
     );
   }
 
-  moveTask(task: Task, status: TaskStatus): void {
-    if (task.status === status || this._pendingStatuses().has(task.id)) {
-      return;
-    }
+  moveTask(task: Task, status: TaskStatus): Observable<Task> {
+    return defer(() => {
+      if (task.status === status || this._pendingStatuses().has(task.id)) {
+        return EMPTY;
+      }
 
-    this._pendingStatuses.update((current) =>
-      new Map(current).set(task.id, status),
-    );
+      this._pendingStatuses.update((current) =>
+        new Map(current).set(task.id, status),
+      );
 
-    this.update(task.id, { status, version: task.version })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
+      return this.update(task.id, { status, version: task.version }).pipe(
         finalize(() => this.clearPendingStatus(task.id)),
-      )
-      .subscribe({
-        error: () => this._error.set('Failed to move task.'),
-      });
+      );
+    });
   }
 
   private applyTask(input: Task): void {

@@ -281,57 +281,103 @@ describe('TasksStore', () => {
     const status = TaskStatus.DONE;
     const saved = { ...task, status, version: 2 };
 
-    it('should show the pending move immediately and then apply the saved version', () => {
+    it('should defer both the pending status and API call until subscription', () => {
       loadTasks(task);
       const response = new Subject<Task>();
       api.update.mockReturnValue(response);
 
-      store.moveTask(task, status);
+      const move$ = store.moveTask(task, status);
+      expect(api.update).not.toHaveBeenCalled();
+      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
 
-      expect(api.update).toHaveBeenCalledWith(task.id, {
+      const subscription = move$.subscribe();
+      expect(api.update).toHaveBeenCalledExactlyOnceWith(task.id, {
         status,
         version: task.version,
       });
       expect(store.tasks()).toEqual([{ ...task, status, pending: true }]);
-
-      response.next(saved);
-      response.complete();
-      expect(store.tasks()).toEqual([{ ...saved, pending: false }]);
-      expect(store.error()).toBeNull();
+      subscription.unsubscribe();
     });
 
-    it('should roll back a failed move and allow a retry', () => {
-      loadTasks(task);
-      const response = new Subject<Task>();
-      api.update.mockReturnValueOnce(response).mockReturnValueOnce(of(saved));
-
-      store.moveTask(task, status);
-      expect(store.tasks()).toEqual([{ ...task, status, pending: true }]);
-
-      response.error(new Error('Conflict'));
-      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
-      expect(store.error()).toBe('Failed to move task.');
-
-      store.moveTask(task, status);
-      expect(store.tasks()).toEqual([{ ...saved, pending: false }]);
-    });
-
-    it('should skip a move to the current status', () => {
-      loadTasks(task);
-      store.moveTask(task, task.status);
-
-      expect(api.update).not.toHaveBeenCalled();
-      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
-    });
-
-    it('should ignore another move of the same pending task', () => {
+    it('should clear the pending status on unsubscribe and ignore late responses', () => {
       loadTasks(task);
       const response = new Subject<Task>();
       api.update.mockReturnValue(response);
 
-      store.moveTask(task, status);
-      store.moveTask(task, TaskStatus.IN_PROGRESS);
+      const subscription = store.moveTask(task, status).subscribe();
+      expect(store.tasks()[0].pending).toBe(true);
+      subscription.unsubscribe();
+      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
 
+      response.next(saved);
+      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+      expect(store.error()).toBeNull();
+    });
+
+    it('should emit the saved version and clear the pending status on completion', () => {
+      loadTasks(task);
+      const response = new Subject<Task>();
+      api.update.mockReturnValue(response);
+      const next = vi.fn();
+
+      store.moveTask(task, status).subscribe(next);
+      expect(next).not.toHaveBeenCalled();
+      expect(store.tasks()).toEqual([{ ...task, status, pending: true }]);
+
+      response.next(saved);
+      response.complete();
+      expect(next).toHaveBeenCalledExactlyOnceWith(saved);
+      expect(store.tasks()).toEqual([{ ...saved, pending: false }]);
+      expect(store.error()).toBeNull();
+    });
+
+    it('should propagate a failure, roll back and retry on a new subscription', async () => {
+      loadTasks(task);
+      const response = new Subject<Task>();
+      const error = new HttpErrorResponse({ status: 500 });
+      api.update.mockReturnValueOnce(response).mockReturnValueOnce(of(saved));
+
+      const move$ = store.moveTask(task, status);
+      const result = firstValueFrom(move$);
+      expect(store.tasks()).toEqual([{ ...task, status, pending: true }]);
+
+      response.error(error);
+      await expect(result).rejects.toBe(error);
+      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+      expect(store.error()).toBeNull();
+
+      await expect(firstValueFrom(move$)).resolves.toEqual(saved);
+      expect(api.update).toHaveBeenCalledTimes(2);
+      expect(store.tasks()).toEqual([{ ...saved, pending: false }]);
+    });
+
+    it('should complete without emitting for a move to the current status', () => {
+      loadTasks(task);
+      const next = vi.fn();
+      const complete = vi.fn();
+
+      store.moveTask(task, task.status).subscribe({ next, complete });
+
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(next).not.toHaveBeenCalled();
+      expect(api.update).not.toHaveBeenCalled();
+      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+    });
+
+    it('should check for a pending move at subscription time', () => {
+      loadTasks(task);
+      const response = new Subject<Task>();
+      api.update.mockReturnValue(response);
+      const next = vi.fn();
+      const complete = vi.fn();
+
+      const first$ = store.moveTask(task, status);
+      const second$ = store.moveTask(task, TaskStatus.IN_PROGRESS);
+      first$.subscribe();
+      second$.subscribe({ next, complete });
+
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(next).not.toHaveBeenCalled();
       expect(api.update).toHaveBeenCalledTimes(1);
       expect(store.tasks()).toEqual([{ ...task, status, pending: true }]);
       response.complete();
@@ -344,10 +390,16 @@ describe('TasksStore', () => {
       const second = new Subject<Task>();
       api.update.mockReturnValueOnce(first).mockReturnValueOnce(second);
 
-      store.moveTask(task, status);
-      store.moveTask(other, TaskStatus.IN_PROGRESS);
+      const error = vi.fn();
+      store.moveTask(task, status).subscribe();
+      store.moveTask(other, TaskStatus.IN_PROGRESS).subscribe({ error });
+      expect(store.tasks()).toEqual([
+        { ...task, status, pending: true },
+        { ...other, status: TaskStatus.IN_PROGRESS, pending: true },
+      ]);
 
-      second.error(new Error('Conflict'));
+      second.error(new Error('Network error'));
+      expect(error).toHaveBeenCalledTimes(1);
       expect(store.tasks()).toEqual([
         { ...task, status, pending: true },
         { ...other, pending: false },

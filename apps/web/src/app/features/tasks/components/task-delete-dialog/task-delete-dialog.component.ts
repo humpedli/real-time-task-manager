@@ -6,7 +6,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { getTaskError, type TaskError } from '../../utils/get-task-error';
 import { firstValueFrom } from 'rxjs';
 import type { Task } from '@task-manager/contracts';
 import { TasksStore } from '../../data-access/tasks.store';
@@ -14,7 +14,7 @@ import { Message } from 'primeng/message';
 import { Dialog } from 'primeng/dialog';
 import { ButtonDirective } from 'primeng/button';
 
-type DeleteState = 'idle' | 'deleting' | 'not-found' | 'conflict' | 'error';
+type DeleteState = 'idle' | 'deleting' | TaskError;
 
 @Component({
   selector: 'app-task-delete-dialog',
@@ -32,7 +32,7 @@ export class TaskDeleteDialogComponent {
   protected readonly canDelete = computed(() => {
     const state = this.state();
 
-    return state === 'idle' || state === 'error';
+    return state === 'idle' || state === 'unknown';
   });
 
   private readonly store = inject(TasksStore);
@@ -51,20 +51,7 @@ export class TaskDeleteDialogComponent {
 
       this.visible.set(false);
     } catch (error) {
-      this.state.set(this.getErrorState(error));
+      this.state.set(getTaskError(error));
     }
-  }
-
-  private getErrorState(error: unknown): DeleteState {
-    if (error instanceof HttpErrorResponse) {
-      switch (error.status) {
-        case 404:
-          return 'not-found';
-        case 409:
-          return 'conflict';
-      }
-    }
-
-    return 'error';
   }
 }

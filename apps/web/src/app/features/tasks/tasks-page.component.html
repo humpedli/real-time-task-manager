@@ -27,7 +27,7 @@
         <app-task-board
           (edit)="taskDialog.set({ type: 'edit', task: $event })"
           (remove)="taskDialog.set({ type: 'delete', task: $event })"
-          (taskMoved)="store.moveTask($event.task, $event.status)"
+          (taskMoved)="moveTask($event.task, $event.status)"
           [tasks]="filteredTasks()"
         />
       }
@@ -35,7 +35,7 @@
         <app-task-list
           (edit)="taskDialog.set({ type: 'edit', task: $event })"
           (remove)="taskDialog.set({ type: 'delete', task: $event })"
-          (taskMoved)="store.moveTask($event.task, $event.status)"
+          (taskMoved)="moveTask($event.task, $event.status)"
           [tasks]="filteredTasks()"
         />
       }

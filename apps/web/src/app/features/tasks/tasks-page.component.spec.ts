@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { type Task, TaskStatus } from '@task-manager/contracts';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { MessageService } from 'primeng/api';
+import { of, throwError } from 'rxjs';
+import { TaskBoardComponent } from './components/task-board/task-board.component';
 import { vi } from 'vitest';
 import { TaskToolbarComponent } from './components/task-toolbar/task-toolbar.component';
 import { TasksApiService } from './data-access/tasks-api.service';
@@ -39,10 +42,16 @@ describe('TasksPageComponent', () => {
   ];
   const findAll = vi.fn<TasksApiService['findAll']>();
 
+  const update = vi.fn<TasksApiService['update']>();
+
   beforeEach(async () => {
+    update.mockReset();
     findAll.mockReset().mockReturnValue(of(tasks));
     TestBed.configureTestingModule({
-      providers: [{ provide: TasksApiService, useValue: { findAll } }],
+      providers: [
+        MessageService,
+        { provide: TasksApiService, useValue: { findAll, update } },
+      ],
     });
     fixture = TestBed.createComponent(TasksPageComponent);
     element = fixture.nativeElement;
@@ -56,6 +65,33 @@ describe('TasksPageComponent', () => {
     expect(element.querySelector('app-task-board')).toBeTruthy();
     expect(element.querySelector('app-task-list')).toBeNull();
   });
+
+  it.each([
+    [404, 'info', 'Task deleted'],
+    [409, 'warn', 'Task modified'],
+    [500, 'error', 'Status update failed'],
+  ] as const)(
+    'should show a toast and keep the board visible after HTTP %i',
+    async (status, severity, summary) => {
+      const toast = vi.spyOn(TestBed.inject(MessageService), 'add');
+      update.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status })),
+      );
+      const board: TaskBoardComponent = fixture.debugElement.query(
+        By.directive(TaskBoardComponent),
+      ).componentInstance;
+
+      board.taskMoved.emit({ task, status: TaskStatus.DONE });
+      await fixture.whenStable();
+
+      expect(toast).toHaveBeenCalledExactlyOnceWith({
+        severity,
+        summary,
+        detail: expect.stringContaining('T-106'),
+      });
+      expect(element.querySelector('app-task-board')).toBeTruthy();
+    },
+  );
 
   it('should switch between views without reloading the tasks', async () => {
     toolbar.view.set('list');

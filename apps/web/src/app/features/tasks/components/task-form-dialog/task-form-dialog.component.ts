@@ -28,10 +28,8 @@ import { Textarea } from 'primeng/textarea';
 import { Select } from 'primeng/select';
 import { TasksStore } from '../../data-access/tasks.store';
 import { firstValueFrom } from 'rxjs';
-import { HttpErrorResponse } from '@angular/common/http';
+import { getTaskError, type TaskError } from '../../utils/get-task-error';
 import { Message } from 'primeng/message';
-
-type SaveError = 'not-found' | 'conflict' | 'unknown';
 
 @Component({
   selector: 'app-task-form-dialog',
@@ -74,7 +72,7 @@ export class TaskFormDialogComponent implements OnInit {
       },
     },
   );
-  protected readonly saveError = signal<SaveError | null>(null);
+  protected readonly saveError = signal<TaskError | null>(null);
   protected readonly canSave = computed(() => {
     const error = this.saveError();
 
@@ -119,20 +117,7 @@ export class TaskFormDialogComponent implements OnInit {
 
       this.visible.set(false);
     } catch (error) {
-      this.saveError.set(this.getSaveError(error));
+      this.saveError.set(this.task() ? getTaskError(error) : 'unknown');
     }
-  }
-
-  private getSaveError(error: unknown): SaveError {
-    if (this.task() && error instanceof HttpErrorResponse) {
-      switch (error.status) {
-        case 404:
-          return 'not-found';
-        case 409:
-          return 'conflict';
-      }
-    }
-
-    return 'unknown';
   }
 }

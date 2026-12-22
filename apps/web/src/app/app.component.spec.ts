@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { AppComponent } from './app.component';
 import { appRoutes } from './app.routes';
 
@@ -7,7 +8,7 @@ describe('AppComponent', () => {
   it('should redirect unknown paths to the tasks page', async () => {
     TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideRouter(appRoutes)],
+      providers: [provideRouter(appRoutes), MessageService],
     });
 
     const fixture = TestBed.createComponent(AppComponent);
