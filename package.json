@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
+    "test:e2e": "playwright test --config apps/web-e2e/playwright.config.mts",
     "test:integration": "vitest run --config apps/api/vitest.config.mts --mode integration",
     "typeorm": "tsx --tsconfig apps/api/tsconfig.app.json --env-file=.env ./node_modules/typeorm/cli.js",
     "migration:show": "npm run typeorm -- migration:show -d apps/api/src/database/data-source.ts",
