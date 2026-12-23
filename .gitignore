@@ -54,3 +54,5 @@ vitest.config.*.timestamp*
 .env
 .env.*
 !.env.example
+
+/apps/web/src/environment.generated.ts

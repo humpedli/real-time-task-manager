@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { providePrimeNG } from 'primeng/config';
+import { environment } from '../environment.generated';
 import Aura from '@primeuix/themes/aura';
 import { appRoutes } from './app.routes';
 import { definePreset } from '@primeuix/themes';
@@ -21,6 +22,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(appRoutes),
     providePrimeNG({
+      license: environment.primeUiLicense,
       theme: {
         preset: AppPreset,
         options: {

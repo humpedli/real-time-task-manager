@@ -15,6 +15,20 @@ Open [Task Manager](http://localhost:8080/tasks) in two browser windows. Create 
 - The default credentials are for local development. For an existing volume, keep the database credentials used when it was initialized. The app has no authentication.
 - Stop the stack with `docker compose down`. The named volume preserves tasks across restarts. To run just the database for local development, use `docker compose up -d postgres`.
 
+## PrimeNG license
+
+The public repository does not include a PrimeUI key. Without a key, PrimeNG may display a license notice. See the [PrimeUI license terms](https://primeui.dev/licenses).
+
+Set the following variable in the repository root `.env` file to configure your key.
+
+```dotenv
+PRIMEUI_LICENSE_KEY=YOUR_KEY
+```
+
+Nx generates `apps/web/src/environment.generated.ts` before serving, building or testing the web app. Run `npx nx run web:generate-config` to generate it separately for your editor. Restart the dev server after changing the key. Git ignores both files.
+
+Docker Compose passes the key as a build argument to the web stage. The key is visible in the compiled browser app and may appear in build metadata. After adding, changing or removing the key, rebuild with `docker compose up --build`.
+
 ## Browser tests
 
 With Docker running and Node.js installed, run these commands from the repository root.

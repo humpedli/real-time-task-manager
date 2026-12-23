@@ -6,6 +6,7 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 
 FROM dependencies AS web-build
+ARG PRIMEUI_LICENSE_KEY
 RUN npx nx build web --configuration=production
 
 FROM dependencies AS api-build

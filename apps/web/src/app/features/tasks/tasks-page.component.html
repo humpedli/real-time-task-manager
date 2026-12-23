@@ -32,12 +32,14 @@
         />
       }
       @case ('list') {
-        <app-task-list
-          (edit)="taskDialog.set({ type: 'edit', task: $event })"
-          (remove)="taskDialog.set({ type: 'delete', task: $event })"
-          (taskMoved)="moveTask($event.task, $event.status)"
-          [tasks]="filteredTasks()"
-        />
+        @defer (on immediate) {
+          <app-task-list
+            (edit)="taskDialog.set({ type: 'edit', task: $event })"
+            (remove)="taskDialog.set({ type: 'delete', task: $event })"
+            (taskMoved)="moveTask($event.task, $event.status)"
+            [tasks]="filteredTasks()"
+          />
+        }
       }
     }
   }
@@ -46,16 +48,20 @@
 @if (taskDialog(); as activeDialog) {
   @switch (activeDialog.type) {
     @case ('delete') {
-      <app-task-delete-dialog
-        (closed)="taskDialog.set(null)"
-        [task]="activeDialog.task"
-      />
+      @defer (on immediate) {
+        <app-task-delete-dialog
+          (closed)="taskDialog.set(null)"
+          [task]="activeDialog.task"
+        />
+      }
     }
     @default {
-      <app-task-form-dialog
-        (closed)="taskDialog.set(null)"
-        [task]="activeDialog.type === 'edit' ? activeDialog.task : null"
-      />
+      @defer (on immediate) {
+        <app-task-form-dialog
+          (closed)="taskDialog.set(null)"
+          [task]="activeDialog.type === 'edit' ? activeDialog.task : null"
+        />
+      }
     }
   }
 }

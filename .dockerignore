@@ -18,3 +18,5 @@
 apps/web-e2e
 apps/api/tests
 tmp
+
+apps/web/src/environment.generated.ts

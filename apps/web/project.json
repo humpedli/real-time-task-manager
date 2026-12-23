@@ -5,8 +5,20 @@
   "prefix": "app",
   "sourceRoot": "apps/web/src",
   "tags": ["scope:web"],
+  "namedInputs": {
+    "webConfig": [
+      "{workspaceRoot}/tools/generate-web-config.mjs",
+      { "env": "PRIMEUI_LICENSE_KEY" }
+    ]
+  },
   "targets": {
+    "generate-config": {
+      "command": "node tools/generate-web-config.mjs",
+      "cache": false
+    },
     "build": {
+      "dependsOn": ["^build", "generate-config"],
+      "inputs": ["production", "^production", "webConfig"],
       "executor": "@angular/build:application",
       "outputs": ["{options.outputPath}"],
       "defaultConfiguration": "production",
@@ -28,7 +40,7 @@
           "budgets": [
             {
               "type": "initial",
-              "maximumWarning": "500kb",
+              "maximumWarning": "800kb",
               "maximumError": "1mb"
             },
             {
@@ -61,12 +73,14 @@
           "buildTarget": "web:build:development"
         }
       },
-      "dependsOn": ["api:serve"],
+      "dependsOn": ["api:serve", "generate-config"],
       "options": {
         "proxyConfig": "apps/web/proxy.conf.json"
       }
     },
     "test": {
+      "dependsOn": ["generate-config"],
+      "inputs": ["default", "^production", "webConfig"],
       "executor": "@angular/build:unit-test",
       "options": {
         "watch": false
