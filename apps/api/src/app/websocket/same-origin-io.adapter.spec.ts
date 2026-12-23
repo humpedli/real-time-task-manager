@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { WebSocketGateway } from '@nestjs/websockets';
 import { io } from 'socket.io-client';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setupApp } from '../app.setup';
 
 // Not tied to any feature: every gateway must be protected.
@@ -11,9 +11,9 @@ class ProbeGateway {}
 
 describe('SameOriginIoAdapter', () => {
   let app: INestApplication;
-  let url: string;
 
-  beforeAll(async () => {
+  async function startApp(trustProxy = false) {
+    vi.stubEnv('TRUST_PROXY', String(trustProxy));
     const module = await Test.createTestingModule({
       providers: [ProbeGateway],
     }).compile();
@@ -21,19 +21,24 @@ describe('SameOriginIoAdapter', () => {
     app = module.createNestApplication();
     setupApp(app);
     await app.listen(0, '127.0.0.1');
-    url = await app.getUrl();
-  });
+    return app.getUrl();
+  }
 
-  afterAll(async () => {
+  afterEach(async () => {
+    vi.unstubAllEnvs();
     await app?.close();
   });
 
-  function connects(origin: string): Promise<boolean> {
+  function connects(
+    url: string,
+    origin: string,
+    proto?: string,
+  ): Promise<boolean> {
     const client = io(url, {
       transports: ['websocket'],
       forceNew: true,
       reconnection: false,
-      extraHeaders: { origin },
+      extraHeaders: proto ? { origin, 'X-Forwarded-Proto': proto } : { origin },
     });
 
     return new Promise<boolean>((resolve) => {
@@ -43,14 +48,24 @@ describe('SameOriginIoAdapter', () => {
   }
 
   it('accepts the same origin', async () => {
-    await expect(connects(url)).resolves.toBe(true);
+    const url = await startApp();
+    await expect(connects(url, url)).resolves.toBe(true);
   });
 
   it('rejects a different scheme on the same host and port', async () => {
-    await expect(connects(url.replace('http:', 'https:'))).resolves.toBe(false);
+    const url = await startApp();
+    const origin = url.replace('http:', 'https:');
+    await expect(connects(url, origin)).resolves.toBe(false);
   });
 
   it('rejects a foreign origin', async () => {
-    await expect(connects('https://evil.example')).resolves.toBe(false);
+    const url = await startApp();
+    await expect(connects(url, 'https://evil.example')).resolves.toBe(false);
+  });
+
+  it('accepts an HTTPS origin forwarded by a trusted proxy', async () => {
+    const url = await startApp(true);
+    const origin = url.replace('http:', 'https:');
+    await expect(connects(url, origin, 'https')).resolves.toBe(true);
   });
 });

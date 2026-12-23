@@ -15,4 +15,30 @@ describe('isSameOrigin', () => {
 
     expect(isSameOrigin({ headers, socket: new Socket() })).toBe(expected);
   });
+
+  it.each([
+    ['https://example.com', 'https', true, true],
+    ['https://example.com', 'https', false, false],
+    ['http://example.com', 'http', true, true],
+    ['https://evil.example', 'https', true, false],
+    ['https://example.com', undefined, true, false],
+    ['https://example.com', 'invalid', true, false],
+    ['https://example.com', 'https,http', true, false],
+    ['http://example.com', undefined, false, true],
+    ['http://example.com', undefined, true, false],
+    ['http://example.com', 'https', true, false],
+  ])(
+    'checks origin %s with forwarded proto %s and trustProxy=%s (expected %s)',
+    (origin, forwardedProto, trustProxy, expected) => {
+      const headers = {
+        origin,
+        host: 'example.com',
+        'x-forwarded-proto': forwardedProto,
+      };
+
+      expect(isSameOrigin({ headers, socket: new Socket() }, trustProxy)).toBe(
+        expected,
+      );
+    },
+  );
 });
