@@ -47,6 +47,16 @@ Both commands leave the board unchanged if it already has tasks.
 - **Live updates** use Socket.IO. The API sends a message when someone creates, edits or deletes a task. After a reconnect, the app loads the full list and keeps any newer changes that arrived while it was loading.
 - **Shared schemas** (`libs/contracts`) let the frontend and API check task data with the same Zod rules. The frontend also checks API responses and Socket.IO messages.
 
+## Design decisions and trade-offs
+
+- **Task versions** let two people edit the same task without locking it. The first save wins, even if each person changed a different field.
+- **Edit conflicts** appear when you save. Live updates leave your draft alone so you don’t lose what you typed. The app doesn’t merge edits, so you need to copy any changes you want to keep and reopen the task.
+- **Moving a card** updates the board right away. The store keeps pending moves separate from saved data. If a move fails, the board shows the latest known status, including any changes from other users.
+- **Reconnecting** reloads the full task list to catch up on missed changes. The server doesn’t need to store and replay events. For large boards, loading only the changes would reduce network traffic.
+- **One API instance** keeps the setup simple. Each instance sends live updates only to its own clients. To run several instances, they would need to share events through a Socket.IO adapter.
+- **Shared Zod schemas** keep validation rules in one place. TypeScript checks types during development, while Zod checks the actual data at runtime.
+- **[Automatic deployment](deploy/README.md)** keeps the demo up to date without a manual deploy for each release. The server checks GitHub every five minutes, so it doesn’t need an incoming SSH connection. A new release may take a few minutes to appear.
+
 ## Development
 
 - [Local setup and commands](docs/development.md) covers Node.js, the dev servers, file generation, database migrations and tests.
