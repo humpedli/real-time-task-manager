@@ -1,64 +1,84 @@
 # Real-Time Task Manager
 
-## Run locally with Docker Compose
+Create, edit and move tasks on a board or in a list. Everyone sees changes without refreshing the page.
 
-With Docker and Compose v2 running, start the full application from the repository root.
+## Run the app
+
+Start Docker with Compose v2. From the project root, run:
 
 ```sh
-docker compose up --build
+docker compose up -d --build --wait
 ```
 
-Open [Task Manager](http://localhost:8080/tasks) in two browser windows. Create or edit a task in one window and watch the other update. The [Swagger UI](http://localhost:8080/api/docs) is available on the same origin.
+Docker builds the app, starts PostgreSQL and runs the database migrations. You don’t need to install Node.js or create an `.env` file.
 
-- No local Node.js installation or `.env` file is required. Compose builds the Angular and NestJS apps, starts PostgreSQL and runs pending migrations before the API accepts requests.
-- The web port (8080) and PostgreSQL port (5432) bind to loopback. Set `WEB_PORT` or `POSTGRES_PORT` in a local `.env` if either is busy. The API is accessible through Nginx only.
-- The default credentials are for local development. For an existing volume, keep the database credentials used when it was initialized. The app has no authentication.
-- Stop the stack with `docker compose down`. The named volume preserves tasks across restarts. To run just the database for local development, use `docker compose up -d postgres`.
+- [Open Task Manager](http://localhost:8080/tasks)
+- [View the API docs](http://localhost:8080/api/docs)
+- [Check the database connection](http://localhost:8080/api/health)
 
-## PrimeNG license
+Run `docker compose down` to stop the app. Docker keeps your tasks in a volume so they’re still there the next time you start the app.
 
-The public repository does not include a PrimeUI key. Without a key, PrimeNG may display a license notice. See the [PrimeUI license terms](https://primeui.dev/licenses).
+## Seed data
 
-Set the following variable in the repository root `.env` file to configure your key.
+The board starts empty. To add sample tasks, run this while the app is running:
 
-```dotenv
-PRIMEUI_LICENSE_KEY=YOUR_KEY
+```sh
+npm run seed
 ```
 
-Nx generates `apps/web/src/environment.generated.ts` before serving, building or testing the web app. Run `npx nx run web:generate-config` to generate it separately for your editor. Restart the dev server after changing the key. Git ignores both files.
+You can skip `npm ci` for this step. If you don’t have npm, use Bash or Zsh:
 
-Docker Compose passes the key as a build argument to the web stage. The key is visible in the compiled browser app and may appear in build metadata. After adding, changing or removing the key, rebuild with `docker compose up --build`.
+```sh
+docker compose exec -T api node --input-type=module < tools/seed-demo.mjs
+```
+
+Both commands leave the board unchanged if it already has tasks.
+
+## Try it in two windows
+
+1. Open the board in one window and the list in another.
+2. Move a card to **Done**. Its status changes in the list too.
+3. Edit the same task in both windows. Give it a different title in each window, then save both edits. The first edit is saved. The second window shows a warning and keeps your draft open. Copy any text you want to keep before you close it.
+
+## How it works
+
+- **Frontend** (`apps/web`) uses Angular and PrimeNG. The board and list share one store. When you move a card, the store shows the new status right away and keeps the last saved status until the API responds.
+- **API** (`apps/api`) uses NestJS and TypeORM to store tasks in PostgreSQL. To update or delete a task, the ID and version must both match. The API returns `404` if the task is missing or `409` with the latest task if the version has changed.
+- **Live updates** use Socket.IO. The API sends a message when someone creates, edits or deletes a task. After a reconnect, the app loads the full list and keeps any newer changes that arrived while it was loading.
+- **Shared schemas** (`libs/contracts`) let the frontend and API check task data with the same Zod rules. The frontend also checks API responses and Socket.IO messages.
+
+## Development
+
+- [Local setup and commands](docs/development.md) covers Node.js, the dev servers, file generation, database migrations and tests.
+- [Architecture diagrams](docs/architecture.md) show how live updates and edit conflicts work.
 
 ## Tests
 
-With Node.js installed, run `npm ci` once from the repository root. Run the following commands from the same directory.
+Use Node.js 26 and run `npm ci` from the project root. Start Docker for the integration and browser tests. Both use separate databases, so you can leave the app running.
 
-### Unit tests
+| Check                       | Command                                          |
+| --------------------------- | ------------------------------------------------ |
+| Lint, unit tests and builds | `npm run check`                                  |
+| API integration tests       | `npm run test:integration`                       |
+| Install browsers once       | `npx playwright install chromium firefox webkit` |
+| Browser tests               | `npm run test:e2e`                               |
 
-```sh
-npx nx test api
-npx nx test web
-```
+[GitHub Actions](.github/workflows/ci.yml) runs the full set of checks on pull requests and pushes to `main`.
 
-### API integration tests
+## Local settings
 
-These tests require Docker. The application stack can stay stopped.
+The app has one shared board and no login. The default setup is for local use only.
 
-```sh
-npx nx test-integration api
-```
+### Ports and database
 
-Testcontainers starts a temporary PostgreSQL instance and the API runs migrations against it. The tests cover task creation, updates, deletion, version conflicts, the health endpoint and Socket.IO broadcasts. The suite removes the container when it finishes.
+If a port is busy, set `WEB_PORT` (default 8080) or `POSTGRES_PORT` (default 5432) in an `.env` file in the project root. See [.env.example](.env.example). Both ports are only available on your machine.
 
-### Browser tests
+To start PostgreSQL on its own, run `docker compose up -d postgres`. If you reuse a database volume, keep the same username and password.
 
-With Docker running, install the Playwright browsers and run the suite.
+### PrimeNG
 
-```sh
-npx playwright install chromium firefox webkit
-npm run test:e2e
-```
+The app may show a license notice if you don’t have a PrimeUI key. See the [license terms](https://primeui.dev/licenses). If you have a key, set `PRIMEUI_LICENSE_KEY` in `.env` and rebuild the app. The key is visible in the browser code and may appear in Docker build metadata.
 
-Playwright builds and starts the same Compose services in a separate project with dynamic ports and a fresh PostgreSQL volume. The tests use the real API and Socket.IO connection through Nginx. One worker runs the tests sequentially because all clients share a single board. Playwright clears the test board before each test and removes the test project and its volume on teardown.
+## AI assistance
 
-For a focused run, use `npm run test:e2e -- --project=chromium tasks.realtime.spec.ts`.
+I used OpenAI Codex to write and review code, refactor it, add tests and write documentation. For example, I used it to reproduce a bug where a late API response could bring back a deleted task after a reconnect. I also used it to test the fix.
