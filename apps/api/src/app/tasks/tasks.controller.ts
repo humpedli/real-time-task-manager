@@ -48,6 +48,22 @@ export class TasksController {
     return this.tasksService.findAll();
   }
 
+  @Get(':id')
+  @ApiOperation({ summary: 'Get one task' })
+  @ApiOkResponse({ standardSchema: TaskSchema })
+  @ApiBadRequestResponse({
+    description: 'Invalid task ID',
+    standardSchema: ValidationErrorSchema,
+  })
+  @ApiNotFoundResponse({
+    description: 'Task not found',
+  })
+  findOne(
+    @Param({ schema: TaskParamsSchema }) params: TaskParams,
+  ): Promise<Task> {
+    return this.tasksService.findOne(params.id);
+  }
+
   @Post()
   @ApiOperation({ summary: 'Create a new task' })
   @ApiCreatedResponse({ standardSchema: TaskSchema })

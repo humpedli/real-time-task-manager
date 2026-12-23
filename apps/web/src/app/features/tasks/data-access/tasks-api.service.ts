@@ -21,6 +21,12 @@ export class TasksApiService {
       .pipe(map((body) => TaskSchema.array().parse(body)));
   }
 
+  findOne(id: number): Observable<Task> {
+    return this.http
+      .get<unknown>(`${this.apiUrl}/${id}`)
+      .pipe(map((body) => TaskSchema.parse(body)));
+  }
+
   create(request: CreateTaskRequest): Observable<Task> {
     return this.http
       .post<unknown>(this.apiUrl, request, REQUEST_OPTIONS)

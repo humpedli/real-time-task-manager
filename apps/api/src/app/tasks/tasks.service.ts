@@ -34,6 +34,16 @@ export class TasksService {
     return entities.map((entity) => this.toTask(entity));
   }
 
+  async findOne(id: number): Promise<Task> {
+    const entity = await this.taskRepository.findOneBy({ id });
+
+    if (!entity) {
+      throw new NotFoundException(`Task with ID ${id} not found.`);
+    }
+
+    return this.toTask(entity);
+  }
+
   async create(request: CreateTaskRequest): Promise<Task> {
     const entity = this.taskRepository.create({
       title: request.title,

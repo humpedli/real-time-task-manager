@@ -1,14 +1,7 @@
+import type { TaskViewModel } from '../models/task-view.model';
 import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  catchError,
-  defer,
-  EMPTY,
-  finalize,
-  Observable,
-  Subscription,
-  tap,
-} from 'rxjs';
+import { defer, finalize, Observable, Subscription, tap } from 'rxjs';
 import {
   CreateTaskRequest,
   Task,
@@ -21,7 +14,6 @@ import { NotificationService } from '../../../core/notifications/notification.se
 import { upsertTask } from '../utils/upsert-task';
 import { getTaskError } from '../utils/get-task-error';
 import { TasksApiService } from './tasks-api.service';
-import type { TaskViewModel } from '../models/task-view.model';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TasksWebSocketService } from './tasks-websocket.service';
 import { TaskWebSocketEvent } from '../models/task-websocket-event.type';
@@ -35,7 +27,8 @@ export class TasksStore {
 
   private loadSubscription?: Subscription;
   private loadVersion = 0;
-  private hasLoaded = false;
+  private taskId?: number;
+  private hasLoadedList = false;
 
   // Prevent late responses and events from restoring deleted tasks.
   private readonly deletedTaskIds = new Set<number>();
@@ -74,14 +67,59 @@ export class TasksStore {
     // the first connection too, in case we missed changes since that request.
     this.websocket.connected$
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.load());
+      .subscribe(() => this.reload());
+  }
+
+  private get syncFullList(): boolean {
+    // Before the first request, an absent task ID doesn't yet mean a list was requested.
+    return (
+      this.hasLoadedList ||
+      (this.taskId === undefined && this.loadSubscription !== undefined)
+    );
+  }
+
+  private reload(): void {
+    if (this.syncFullList) {
+      this.load();
+    } else if (this.taskId !== undefined) {
+      this.loadOne(this.taskId);
+    }
+  }
+
+  loadOne(id: number): void {
+    this.taskId = id;
+    this.loadSubscription?.unsubscribe();
+    this._error.set(null);
+
+    if (!Number.isSafeInteger(id) || id < 1 || this.deletedTaskIds.has(id)) {
+      return;
+    }
+
+    this._loading.set(true);
+    this.loadSubscription = this.api
+      .findOne(id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this._loading.set(false)),
+      )
+      .subscribe({
+        next: (task) => this.applyTask(task),
+        error: (error) => {
+          if (getTaskError(error) === 'not-found') {
+            this.removeTask(id);
+          } else {
+            this._error.set('Failed to load task');
+          }
+        },
+      });
   }
 
   load(): void {
+    this.taskId = undefined;
     this.loadVersion++;
     this.loadSubscription?.unsubscribe();
 
-    this._loading.set(!this.hasLoaded);
+    this._loading.set(!this.hasLoadedList);
     this._error.set(null);
     this._syncFailed.set(false);
 
@@ -97,10 +135,10 @@ export class TasksStore {
       .subscribe({
         next: (tasks) => {
           this.mergeLoadedTasks(tasks, initialIds);
-          this.hasLoaded = true;
+          this.hasLoadedList = true;
         },
         error: () => {
-          if (this.hasLoaded) {
+          if (this.hasLoadedList) {
             this._syncFailed.set(true);
             return;
           }
@@ -147,24 +185,23 @@ export class TasksStore {
     );
   }
 
-  moveTask(task: Task, status: TaskStatus): Observable<Task> {
-    return defer(() => {
-      if (task.status === status || this._pendingStatuses().has(task.id)) {
-        return EMPTY;
-      }
+  moveTask(task: Task, status: TaskStatus): void {
+    if (task.status === status || this._pendingStatuses().has(task.id)) {
+      return;
+    }
 
-      this._pendingStatuses.update((current) =>
-        new Map(current).set(task.id, status),
-      );
+    this._pendingStatuses.update((current) =>
+      new Map(current).set(task.id, status),
+    );
 
-      return this.update(task.id, { status, version: task.version }).pipe(
-        catchError((error: unknown) => {
-          this.handleMoveError(task.id, error);
-          return EMPTY;
-        }),
+    this.update(task.id, { status, version: task.version })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.clearPendingStatus(task.id)),
-      );
-    });
+      )
+      .subscribe({
+        error: (error: unknown) => this.handleMoveError(task.id, error),
+      });
   }
 
   private handleMoveError(taskId: number, error: unknown): void {
@@ -190,6 +227,10 @@ export class TasksStore {
   }
 
   private applyEvent(message: TaskWebSocketEvent): void {
+    if (!this.syncFullList && message.data.id !== this.taskId) {
+      return;
+    }
+
     switch (message.event) {
       case TaskEvent.CREATED:
       case TaskEvent.UPDATED:

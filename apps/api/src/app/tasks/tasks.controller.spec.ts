@@ -30,6 +30,7 @@ describe('TasksController', () => {
   const tasksService = {
     create: vi.fn<TasksService['create']>(),
     findAll: vi.fn<TasksService['findAll']>(),
+    findOne: vi.fn<TasksService['findOne']>(),
     update: vi.fn<TasksService['update']>(),
     remove: vi.fn<TasksService['remove']>(),
   };
@@ -117,6 +118,43 @@ describe('TasksController', () => {
       expect(await response.json()).toEqual(tasks);
       expect(tasksService.findAll).toHaveBeenCalledOnce();
     });
+  });
+
+  describe('GET /api/tasks/:id', () => {
+    it('should return one task', async () => {
+      tasksService.findOne.mockResolvedValue(updatedTask);
+
+      const response = await fetch(`${url}/1`);
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(updatedTask);
+      expect(tasksService.findOne).toHaveBeenCalledOnce();
+    });
+
+    it('should return 404 when the task does not exist', async () => {
+      tasksService.findOne.mockRejectedValue(
+        new NotFoundException('Task with ID 999 not found.'),
+      );
+
+      const response = await fetch(`${url}/999`);
+
+      expect(response.status).toBe(404);
+
+      expect(await response.json()).toMatchObject({
+        statusCode: 404,
+      });
+    });
+
+    it.each(['abc', '0', '-1', '1.5', '2147483648'])(
+      'should reject invalid task ID "%s"',
+      async (id) => {
+        const response = await fetch(`${url}/${id}`);
+
+        await expectValidationError(response, 'id');
+
+        expect(tasksService.findOne).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('POST /api/tasks', () => {

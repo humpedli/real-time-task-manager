@@ -1,16 +1,18 @@
+import { provideRouter } from '@angular/router';
+import { TasksStore } from '../../data-access/tasks.store';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { type Task, TaskStatus } from '@task-manager/contracts';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
 import { EMPTY, of, Subject, throwError } from 'rxjs';
-import { TaskBoardComponent } from './components/task-board/task-board.component';
+import { TaskBoardComponent } from '../../components/task-board/task-board.component';
 import { vi } from 'vitest';
-import { TaskToolbarComponent } from './components/task-toolbar/task-toolbar.component';
-import { TasksApiService } from './data-access/tasks-api.service';
-import { TasksWebSocketService } from './data-access/tasks-websocket.service';
+import { TaskToolbarComponent } from '../../components/task-toolbar/task-toolbar.component';
+import { TasksApiService } from '../../data-access/tasks-api.service';
+import { TasksWebSocketService } from '../../data-access/tasks-websocket.service';
 import { TasksPageComponent } from './tasks-page.component';
-import { makeTask } from './testing/make-task';
+import { makeTask } from '../../testing/make-task';
 
 describe('TasksPageComponent', () => {
   let fixture: ComponentFixture<TasksPageComponent>;
@@ -45,6 +47,8 @@ describe('TasksPageComponent', () => {
     findAll.mockReset().mockReturnValue(of(tasks));
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
+        TasksStore,
         MessageService,
         {
           provide: TasksWebSocketService,

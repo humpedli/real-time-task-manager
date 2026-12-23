@@ -1,0 +1,131 @@
+<div class="flex flex-col gap-6">
+  <nav aria-label="Breadcrumb">
+    <a
+      [routerLink]="['/tasks']"
+      class="inline-flex items-center gap-2 text-sm font-medium text-muted-color transition hover:text-primary"
+    >
+      <i aria-hidden="true" class="pi pi-arrow-left"></i>
+      Back to tasks
+    </a>
+  </nav>
+
+  @if (task(); as task) {
+    <header class="flex items-start justify-between gap-4">
+      <div class="flex min-w-0 flex-col gap-2">
+        <span class="text-sm font-medium text-muted-color">
+          T-{{ task.id }}
+        </span>
+
+        <h1 class="wrap-anywhere text-3xl font-semibold text-color">
+          {{ task.title }}
+        </h1>
+      </div>
+
+      <app-task-actions
+        [taskId]="task.id"
+        [disabled]="task.pending"
+        (editRequested)="taskDialog.set({ type: 'edit', task })"
+        (deleteRequested)="taskDialog.set({ type: 'delete', task })"
+      />
+    </header>
+
+    <div
+      class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]"
+    >
+      <!-- Description -->
+      <section
+        class="flex flex-col gap-4 rounded-xl border border-surface bg-surface-0 p-6 shadow-sm"
+      >
+        <h2 class="text-lg font-semibold text-color">Description</h2>
+
+        @if (task.description) {
+          <p
+            class="wrap-anywhere whitespace-pre-wrap text-sm leading-relaxed text-color"
+          >
+            {{ task.description }}
+          </p>
+        } @else {
+          <p class="text-sm italic text-muted-color">
+            No description provided.
+          </p>
+        }
+      </section>
+
+      <!-- Details -->
+      <aside
+        class="flex flex-col gap-4 rounded-xl border border-surface bg-surface-0 p-6 shadow-sm"
+      >
+        <h2 class="text-lg font-semibold text-color">Details</h2>
+
+        <dl class="flex flex-col gap-4">
+          <div class="flex flex-col gap-1">
+            <dt class="text-xs font-medium text-muted-color">Status</dt>
+
+            <dd>
+              <app-task-status-select
+                [item]="task"
+                (statusChangeRequested)="
+                  store.moveTask($event.task, $event.status)
+                "
+              />
+            </dd>
+          </div>
+
+          <div class="border-t border-surface"></div>
+
+          <div class="flex flex-col gap-1">
+            <dt class="text-xs font-medium text-muted-color">Created</dt>
+
+            <dd class="text-sm text-color">
+              <time [attr.datetime]="task.createdAt">
+                {{ task.createdAt | date: 'MMM d, yyyy, HH:mm' }}
+              </time>
+            </dd>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <dt class="text-xs font-medium text-muted-color">Last updated</dt>
+
+            <dd class="text-sm text-color">
+              <time [attr.datetime]="task.updatedAt">
+                {{ task.updatedAt | date: 'MMM d, yyyy, HH:mm' }}
+              </time>
+            </dd>
+          </div>
+        </dl>
+      </aside>
+    </div>
+  } @else if (store.loading()) {
+    <output
+      class="flex min-h-64 flex-col items-center justify-center gap-3 text-muted-color"
+    >
+      <i aria-hidden="true" class="pi pi-spin pi-spinner text-2xl"></i>
+      <span class="text-sm">Loading task...</span>
+    </output>
+  } @else if (store.error(); as error) {
+    <div
+      role="alert"
+      class="flex min-h-64 flex-col items-center justify-center gap-4 rounded-xl border border-surface bg-surface-0 p-6"
+    >
+      <i
+        aria-hidden="true"
+        class="pi pi-exclamation-circle text-3xl text-red-500"
+      ></i>
+
+      <h2 class="text-lg font-semibold text-color">{{ error }}</h2>
+
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        (click)="store.loadOne(id())"
+      >
+        <i aria-hidden="true" class="pi pi-refresh"></i>
+        Try again
+      </button>
+    </div>
+  } @else {
+    <p role="alert">Task not found</p>
+  }
+</div>
+<app-task-dialogs [(taskDialog)]="taskDialog" />

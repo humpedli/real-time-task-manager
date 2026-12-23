@@ -1,0 +1,22 @@
+@let task = this.item();
+<p-select
+  data-testid="task-status"
+  (ngModelChange)="statusChangeRequested.emit({ task, status: $event })"
+  [ariaLabel]="'Status of task T-' + task.id"
+  [disabled]="task.pending"
+  [loading]="task.pending"
+  [ngModel]="task.status"
+  [options]="statusOptions"
+  appendTo="body"
+  fluid
+  optionLabel="label"
+  optionValue="status"
+  size="small"
+>
+  <ng-template #item #selectedItem let-option>
+    <div class="flex items-center gap-2">
+      <i [class]="option.icon" aria-hidden="true"></i>
+      <span>{{ option.label }}</span>
+    </div>
+  </ng-template>
+</p-select>
