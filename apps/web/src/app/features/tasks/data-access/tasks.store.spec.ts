@@ -146,6 +146,31 @@ describe('TasksStore', () => {
       expect(store.tasks()).toEqual([{ ...other, pending: false }]);
     });
 
+    it.each(['during', 'after'])(
+      'should ignore a late PATCH %s reconnect when the deletion event was missed',
+      async (timing) => {
+        loadTasks(task, other);
+        const response = new Subject<Task>();
+        api.update.mockReturnValue(response);
+        const saved = firstValueFrom(
+          store.update(task.id, {
+            version: task.version,
+            status: updated.status,
+          }),
+        );
+
+        const snapshot = new Subject<Task[]>();
+        api.findAll.mockReturnValueOnce(snapshot);
+        connected$.next();
+        if (timing === 'during') response.next(updated);
+        snapshot.next([other]);
+        if (timing === 'after') response.next(updated);
+
+        await expect(saved).resolves.toEqual(updated);
+        expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+      },
+    );
+
     it('should ignore a late PATCH response after a WebSocket deletion and reconnect', async () => {
       loadTasks(task, other);
       const response = new Subject<Task>();

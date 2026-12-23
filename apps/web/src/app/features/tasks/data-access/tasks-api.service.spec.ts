@@ -40,6 +40,32 @@ describe('TasksApiService', () => {
     http.verify();
   });
 
+  const invalid = { ...task, version: 0 };
+  it.each([
+    {
+      method: 'GET',
+      send: () => firstValueFrom(service.findAll()),
+      body: [task, invalid],
+    },
+    {
+      method: 'POST',
+      send: () => firstValueFrom(service.create({ title: task.title })),
+      body: invalid,
+    },
+    {
+      method: 'PATCH',
+      send: () =>
+        firstValueFrom(
+          service.update(task.id, { version: task.version, title: task.title }),
+        ),
+      body: invalid,
+    },
+  ])('rejects invalid $method responses', async ({ method, send, body }) => {
+    const result = send();
+    http.expectOne((req) => req.method === method).flush(body);
+    await expect(result).rejects.toMatchObject({ name: 'ZodError' });
+  });
+
   it('should fetch all tasks', async () => {
     const result = firstValueFrom(service.findAll());
 

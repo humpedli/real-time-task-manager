@@ -25,8 +25,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TasksWebsocketService } from './tasks-websocket.service';
 import { TaskWebsocketEvent } from '../models/task-websocket-event.type';
 
-type TaskChange = { type: 'save'; task: Task } | { type: 'remove'; id: number };
-
 @Service({ autoProvided: false })
 export class TasksStore {
   private readonly notifications = inject(NotificationService);
@@ -36,7 +34,8 @@ export class TasksStore {
 
   private loadSubscription?: Subscription;
   private hasLoaded = false;
-  private bufferedChanges: TaskChange[] | null = null;
+
+  // Prevent late responses and events from restoring deleted tasks.
   private readonly deletedTaskIds = new Set<number>();
 
   private readonly _loading = signal(false);
@@ -46,6 +45,8 @@ export class TasksStore {
   readonly error = this._error.asReadonly();
 
   private readonly _tasks = signal<readonly Task[]>([]);
+
+  // Show moves immediately without overwriting the last saved status.
   private readonly _pendingStatuses = signal<ReadonlyMap<number, TaskStatus>>(
     new Map(),
   );
@@ -74,7 +75,9 @@ export class TasksStore {
 
     this._loading.set(!this.hasLoaded);
     this._error.set(null);
-    this.bufferedChanges = [];
+
+    // Only treat a missing task as deleted if we knew about it before the request.
+    const initialIds = new Set(this._tasks().map((task) => task.id));
 
     this.loadSubscription = this.api
       .findAll()
@@ -84,15 +87,10 @@ export class TasksStore {
       )
       .subscribe({
         next: (tasks) => {
-          this._tasks.set(
-            tasks.filter((task) => !this.deletedTaskIds.has(task.id)),
-          );
+          this.mergeLoadedTasks(tasks, initialIds);
           this.hasLoaded = true;
-          this.applyBufferedChanges();
         },
         error: () => {
-          this.bufferedChanges = null;
-
           if (this.hasLoaded) {
             this.notifications.warn(
               'Synchronization failed',
@@ -188,8 +186,6 @@ export class TasksStore {
       return;
     }
 
-    this.bufferedChanges?.push({ type: 'save', task: input });
-
     this._tasks.update((tasks) => {
       const existing = tasks.find((task) => task.id === input.id);
 
@@ -218,12 +214,13 @@ export class TasksStore {
       return;
     }
 
-    if (error.status === 404) {
+    const reason = getTaskError(error);
+    if (reason === 'not-found') {
       this.removeTask(id);
       return;
     }
 
-    if (error.status === 409) {
+    if (reason === 'conflict') {
       const conflict = TaskVersionConflictSchema.safeParse(error.error);
 
       if (conflict.success && conflict.data.currentTask.id === id) {
@@ -235,21 +232,31 @@ export class TasksStore {
   private removeTask(id: number): void {
     this.deletedTaskIds.add(id);
 
-    this.bufferedChanges?.push({ type: 'remove', id });
-
     this._tasks.update((tasks) => tasks.filter((task) => task.id !== id));
   }
 
-  private applyBufferedChanges(): void {
-    const changes = this.bufferedChanges ?? [];
-    this.bufferedChanges = null;
+  private mergeLoadedTasks(
+    loaded: readonly Task[],
+    initialIds: ReadonlySet<number>,
+  ): void {
+    const byId = new Map(loaded.map((task) => [task.id, task]));
+    const newTasks: Task[] = [];
 
-    for (const change of changes) {
-      if (change.type === 'save') {
-        this.applyTask(change.task);
+    for (const current of this._tasks()) {
+      const saved = byId.get(current.id);
+      if (saved) {
+        if (current.version > saved.version) byId.set(current.id, current);
+      } else if (initialIds.has(current.id)) {
+        this.deletedTaskIds.add(current.id);
       } else {
-        this.removeTask(change.id);
+        newTasks.push(current);
       }
     }
+
+    this._tasks.set(
+      [...newTasks, ...byId.values()].filter(
+        (task) => !this.deletedTaskIds.has(task.id),
+      ),
+    );
   }
 }

@@ -1,6 +1,6 @@
 import { inject, Service } from '@angular/core';
 import { WebsocketService } from '../../../core/websocket';
-import { filter, map, merge, Observable } from 'rxjs';
+import { filter, map, merge, Observable, tap } from 'rxjs';
 import { TaskWebsocketEvent } from '../models/task-websocket-event.type';
 import { ZodType } from 'zod';
 import {
@@ -27,6 +27,15 @@ export class TasksWebsocketService {
   ): Observable<{ event: TEvent; data: TData }> {
     return this.websocket.on(event).pipe(
       map((data) => schema.safeParse(data)),
+      tap((result) => {
+        if (!result.success) {
+          console.warn(
+            'Invalid WebSocket event',
+            event,
+            result.error.issues.map(({ code, path }) => ({ code, path })),
+          );
+        }
+      }),
       filter((result) => result.success),
       map((result) => ({
         event,

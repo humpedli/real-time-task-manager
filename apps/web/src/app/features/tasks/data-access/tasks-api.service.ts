@@ -1,10 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import type { Observable } from 'rxjs';
-import type {
-  CreateTaskRequest,
-  Task,
-  UpdateTaskRequest,
+import { map, type Observable } from 'rxjs';
+import {
+  type CreateTaskRequest,
+  type Task,
+  TaskSchema,
+  type UpdateTaskRequest,
 } from '@task-manager/contracts';
 
 @Service()
@@ -13,15 +14,21 @@ export class TasksApiService {
   private readonly apiUrl = '/api/tasks';
 
   findAll(): Observable<Task[]> {
-    return this.http.get<Task[]>(this.apiUrl);
+    return this.http
+      .get<unknown>(this.apiUrl)
+      .pipe(map((body) => TaskSchema.array().parse(body)));
   }
 
   create(request: CreateTaskRequest): Observable<Task> {
-    return this.http.post<Task>(this.apiUrl, request);
+    return this.http
+      .post<unknown>(this.apiUrl, request)
+      .pipe(map((body) => TaskSchema.parse(body)));
   }
 
   update(id: number, request: UpdateTaskRequest): Observable<Task> {
-    return this.http.patch<Task>(`${this.apiUrl}/${id}`, request);
+    return this.http
+      .patch<unknown>(`${this.apiUrl}/${id}`, request)
+      .pipe(map((body) => TaskSchema.parse(body)));
   }
 
   remove(id: number, version: number): Observable<void> {

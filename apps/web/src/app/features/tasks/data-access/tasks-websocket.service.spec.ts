@@ -6,6 +6,8 @@ import { WebsocketService } from '../../../core/websocket';
 import { TasksWebsocketService } from './tasks-websocket.service';
 
 describe('TasksWebsocketService', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   const task: Task = {
     id: 106,
     title: 'Review shelf labels',
@@ -40,6 +42,9 @@ describe('TasksWebsocketService', () => {
           },
         ],
       });
+      const warn = vi
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
       const receive = vi.fn();
       const subscription = TestBed.inject(
         TasksWebsocketService,
@@ -49,6 +54,11 @@ describe('TasksWebsocketService', () => {
 
       streams[event].next(data);
       expect(receive).toHaveBeenCalledExactlyOnceWith({ event, data });
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        'Invalid WebSocket event',
+        event,
+        expect.any(Array),
+      );
       subscription.unsubscribe();
     },
   );
