@@ -57,7 +57,7 @@ Both commands leave the board unchanged if it already has tasks.
 Use Node.js 26 and run `npm ci` from the project root. Start Docker for the integration and browser tests. Both use separate databases, so you can leave the app running.
 
 | Check                       | Command                                          |
-| --------------------------- | ------------------------------------------------ |
+|-----------------------------|--------------------------------------------------|
 | Lint, unit tests and builds | `npm run check`                                  |
 | API integration tests       | `npm run test:integration`                       |
 | Install browsers once       | `npx playwright install chromium firefox webkit` |

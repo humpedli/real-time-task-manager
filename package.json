@@ -1,13 +1,14 @@
 {
   "name": "@real-time-task-manager/source",
   "version": "0.0.0",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "nx serve web",
     "dev:api": "nx serve api",
     "db:start": "docker compose up -d --wait postgres",
     "db:stop": "docker compose stop postgres",
     "seed": "docker compose exec -T api node --input-type=module < tools/seed-demo.mjs",
+    "seed:dev": "node tools/seed-demo.mjs",
     "generate:config": "nx run web:generate-config",
     "generate:component": "nx g @nx/angular:component",
     "generate:web-service": "nx g @nx/angular:service --project=web --type=service",
