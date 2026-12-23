@@ -45,6 +45,9 @@ export class TasksStore {
   private readonly _error = signal<string | null>(null);
   readonly error = this._error.asReadonly();
 
+  private readonly _syncFailed = signal(false);
+  readonly syncFailed = this._syncFailed.asReadonly();
+
   private readonly _tasks = signal<readonly Task[]>([]);
 
   // Show moves immediately without overwriting the last saved status.
@@ -76,6 +79,7 @@ export class TasksStore {
 
     this._loading.set(!this.hasLoaded);
     this._error.set(null);
+    this._syncFailed.set(false);
 
     // Only treat a missing task as deleted if we knew about it before the request.
     const initialIds = new Set(this._tasks().map((task) => task.id));
@@ -93,10 +97,7 @@ export class TasksStore {
         },
         error: () => {
           if (this.hasLoaded) {
-            this.notifications.warn(
-              'Synchronization failed',
-              'Tasks may be out of date. Refresh the page to try again.',
-            );
+            this._syncFailed.set(true);
             return;
           }
 

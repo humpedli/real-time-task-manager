@@ -28,6 +28,19 @@
       </button>
     </div>
   } @else {
+    @if (store.syncFailed()) {
+      <div class="flex flex-wrap items-center gap-3" role="alert">
+        <span>Synchronization failed. Tasks may be out of date.</span>
+        <button
+          (click)="store.load()"
+          pButton
+          severity="secondary"
+          type="button"
+        >
+          Retry
+        </button>
+      </div>
+    }
     @switch (view()) {
       @case ('board') {
         <app-task-board

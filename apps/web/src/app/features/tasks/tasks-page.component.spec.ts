@@ -79,21 +79,22 @@ describe('TasksPageComponent', () => {
     expect(element.querySelector('app-task-list')).toBeNull();
   });
 
-  it('should keep the board visible and warn once when a reconnect refresh fails', async () => {
-    const toast = vi.spyOn(TestBed.inject(MessageService), 'add');
+  it('keeps the board visible and retries a failed refresh on click', async () => {
     const board = element.querySelector('app-task-board');
-    expect(board).toBeTruthy();
-    findAll.mockReturnValueOnce(throwError(() => new Error('Offline')));
-
+    findAll
+      .mockClear()
+      .mockReturnValueOnce(throwError(() => new Error('Offline')));
     connected$.next();
     await fixture.whenStable();
 
+    expect(findAll).toHaveBeenCalledOnce();
     expect(element.querySelector('app-task-board')).toBe(board);
-    expect(toast).toHaveBeenCalledExactlyOnceWith({
-      severity: 'warn',
-      summary: 'Synchronization failed',
-      detail: expect.stringContaining('Tasks may be out of date'),
-    });
+    expect(element.textContent).toContain('Tasks may be out of date');
+    element.querySelector<HTMLButtonElement>('[role="alert"] button')?.click();
+    await fixture.whenStable();
+
+    expect(findAll).toHaveBeenCalledTimes(2);
+    expect(element.querySelector('[role="alert"]')).toBeNull();
   });
 
   it.each([

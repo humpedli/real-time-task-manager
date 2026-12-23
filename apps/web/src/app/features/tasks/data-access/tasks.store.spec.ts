@@ -238,8 +238,9 @@ describe('TasksStore', () => {
 
       expect(store.error()).toBeNull();
       expect(store.tasks()).toEqual([{ ...task, pending: false }]);
-      expect(notifications.warn).toHaveBeenCalledOnce();
+      expect(store.syncFailed()).toBe(true);
       connected$.next();
+      expect(store.syncFailed()).toBe(false);
       expect(store.tasks()).toEqual([]);
     });
 
@@ -249,7 +250,7 @@ describe('TasksStore', () => {
       connected$.next();
 
       expect(store.error()).toBeNull();
-      expect(notifications.warn).toHaveBeenCalledOnce();
+      expect(store.syncFailed()).toBe(true);
     });
 
     it('should expose loaded tasks without pending changes', () => {

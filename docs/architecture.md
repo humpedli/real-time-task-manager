@@ -117,4 +117,6 @@ sequenceDiagram
 
 The difference is when each task first appeared. The store knew about task 42 before the GET, so its absence means it was deleted. Task 43 arrived after the GET started, so the store keeps it. If a task appears in both lists, the newer version wins.
 
+If a background refresh fails, the board or list stays visible. Choose **Retry** to fetch the latest tasks without reloading the page.
+
 [Try it in two windows](../README.md#try-it-in-two-windows) · [Store tests](../apps/web/src/app/features/tasks/data-access/tasks.store.spec.ts)
