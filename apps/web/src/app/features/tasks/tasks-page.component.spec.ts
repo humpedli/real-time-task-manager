@@ -68,6 +68,19 @@ describe('TasksPageComponent', () => {
     await fixture.whenStable();
   });
 
+  it('should reload the tasks when retrying a failed initial load', async () => {
+    findAll.mockReturnValueOnce(throwError(() => new Error('Offline')));
+    const page = TestBed.createComponent(TasksPageComponent);
+    await page.whenStable();
+    const root: HTMLElement = page.nativeElement;
+
+    root.querySelector<HTMLButtonElement>('[role="alert"] button')?.click();
+    await page.whenStable();
+
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(root.querySelector('app-task-board')).toBeTruthy();
+  });
+
   it('should open the board by default', () => {
     expect(element.querySelector('app-task-board')).toBeTruthy();
     expect(element.querySelector('app-task-list')).toBeNull();

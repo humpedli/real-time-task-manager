@@ -20,7 +20,13 @@
   @if (store.loading()) {
     <p>Loading tasks...</p>
   } @else if (store.error(); as error) {
-    <p class="text-red-600">{{ error }}</p>
+    <div class="flex flex-col items-start gap-3" role="alert">
+      <p class="text-red-600">{{ error }}</p>
+
+      <button (click)="store.load()" pButton severity="secondary" type="button">
+        Try again
+      </button>
+    </div>
   } @else {
     @switch (view()) {
       @case ('board') {

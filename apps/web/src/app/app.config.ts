@@ -30,6 +30,18 @@ const AppPreset = definePreset(Aura, {
         color: '{text.muted.color}',
       },
     },
+    button: {
+      root: {
+        danger: {
+          background: '{red.600}',
+          hoverBackground: '{red.700}',
+          activeBackground: '{red.800}',
+          borderColor: '{red.600}',
+          hoverBorderColor: '{red.700}',
+          activeBorderColor: '{red.800}',
+        },
+      },
+    },
   },
 });
 
