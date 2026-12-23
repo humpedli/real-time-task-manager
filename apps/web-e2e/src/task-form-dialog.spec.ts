@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/tasks', (route) => route.fulfill({ json: [] }));
   await page.goto('/tasks');
   await page.getByRole('button', { name: 'New task' }).click();
 });
@@ -54,18 +54,6 @@ test('should validate on submit, create a task and reset when reopened', async (
   await create.click();
   await expect(page.getByText('Title is required.')).toBeVisible();
 
-  await page.route('**/api/tasks', (route) =>
-    route.fulfill({
-      status: 201,
-      json: {
-        ...route.request().postDataJSON(),
-        id: 106,
-        version: 1,
-        createdAt: '2026-12-19T10:00:00.000Z',
-        updatedAt: '2026-12-19T10:00:00.000Z',
-      },
-    }),
-  );
   await title.fill('  Review shelf labels  ');
   await page.getByLabel('Description').fill('Check prices');
   await page.getByRole('dialog').getByRole('combobox').click();

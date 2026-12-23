@@ -1,37 +1,25 @@
-import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { createTask, deleteTask, expect, renameTask, test } from './fixtures';
 
-const task = {
-  id: 106,
-  title: 'Review shelf labels',
-  description: 'Check the prices',
-  status: 'IN_PROGRESS',
-  version: 7,
-  createdAt: '2026-12-19T10:00:00.000Z',
-  updatedAt: '2026-12-19T11:00:00.000Z',
-};
-
-test.beforeEach(async ({ page }) => {
-  await page.route('**/api/tasks', (route) =>
-    route.fulfill({
-      json: [task, { ...task, id: 107, title: 'Check stock', status: 'TODO' }],
-    }),
-  );
+async function setup(page: Page, request: Page['request']) {
+  const task = await createTask(request, {
+    title: 'Review shelf labels',
+    description: 'Check the prices',
+    status: 'IN_PROGRESS',
+  });
+  await createTask(request, { title: 'Check stock' });
   await page.goto('/tasks');
-});
+  return task;
+}
 
 test('should edit a board task and show the saved data in both views', async ({
   page,
+  request,
 }) => {
-  await page.route('**/api/tasks/106', (route) =>
-    route.fulfill({
-      json: {
-        ...task,
-        ...route.request().postDataJSON(),
-        version: 8,
-      },
-    }),
-  );
-  await page.getByRole('button', { name: 'Actions for task T-106' }).click();
+  const task = await setup(page, request);
+  await page
+    .getByRole('button', { name: 'Actions for task T-' + task.id })
+    .click();
   await page.getByRole('menuitem', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit task' });
   const save = dialog.getByRole('button', { name: 'Save changes' });
@@ -45,14 +33,15 @@ test('should edit a board task and show the saved data in both views', async ({
   await dialog.getByRole('combobox').click();
   await page.getByRole('option', { name: 'Done', exact: true }).click();
   const patch = page.waitForRequest(
-    (req) => req.method() === 'PATCH' && req.url().endsWith('/api/tasks/106'),
+    (req) =>
+      req.method() === 'PATCH' && req.url().endsWith('/api/tasks/' + task.id),
   );
   await save.click();
   expect((await patch).postDataJSON()).toEqual({
     title: 'Verify prices',
     description: '',
     status: 'DONE',
-    version: 7,
+    version: task.version,
   });
   await expect(dialog).toBeHidden();
   const done = page
@@ -61,32 +50,29 @@ test('should edit a board task and show the saved data in both views', async ({
   await expect(done.getByText('Verify prices')).toBeVisible();
   await page.getByText('List', { exact: true }).click();
   await expect(
-    page.getByRole('row').filter({ hasText: 'T-106' }),
+    page.getByRole('row').filter({ hasText: 'T-' + task.id }),
   ).toContainText('Verify prices');
 });
 
 test('should preserve the draft on 409 and reopen the latest version for editing', async ({
   page,
+  request,
 }) => {
-  await page.route('**/api/tasks/106', (route) =>
-    route.fulfill({
-      status: 409,
-      json: {
-        statusCode: 409,
-        error: 'Conflict',
-        message: 'This task has been modified by another user.',
-        code: 'TASK_VERSION_CONFLICT',
-        currentTask: { ...task, version: 8, title: 'Updated elsewhere' },
-      },
-    }),
-  );
+  const task = await setup(page, request);
   await page.getByText('List', { exact: true }).click();
-  await page.getByRole('button', { name: 'Actions for task T-106' }).click();
+  await page
+    .getByRole('button', { name: 'Actions for task T-' + task.id })
+    .click();
   await page.getByRole('menuitem', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
   const title = dialog.getByLabel('Title');
   await title.fill('My draft');
+  const updated = await renameTask(request, task, 'Updated elsewhere');
+  const conflict = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH',
+  );
   await dialog.getByRole('button', { name: 'Save changes' }).click();
+  expect((await conflict).status()).toBe(409);
   await expect(dialog.getByRole('alert')).toContainText(
     'modified by another user',
   );
@@ -97,23 +83,21 @@ test('should preserve the draft on 409 and reopen the latest version for editing
   await dialog.getByText('Close', { exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Updated elsewhere')).toBeVisible();
-  await page.getByRole('button', { name: 'Actions for task T-106' }).click();
+  await page
+    .getByRole('button', { name: 'Actions for task T-' + task.id })
+    .click();
   await page.getByRole('menuitem', { name: 'Edit' }).click();
   await expect(title).toHaveValue('Updated elsewhere');
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   await title.fill('Reviewed');
-  await page.route('**/api/tasks/106', (route) =>
-    route.fulfill({
-      json: { ...task, title: 'Reviewed', version: 9 },
-    }),
-  );
   const patch = page.waitForRequest(
-    (req) => req.method() === 'PATCH' && req.url().endsWith('/api/tasks/106'),
+    (req) =>
+      req.method() === 'PATCH' && req.url().endsWith('/api/tasks/' + task.id),
   );
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   expect((await patch).postDataJSON()).toMatchObject({
     title: 'Reviewed',
-    version: 8,
+    version: updated.version,
   });
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Reviewed', { exact: true })).toBeVisible();
@@ -121,25 +105,24 @@ test('should preserve the draft on 409 and reopen the latest version for editing
 
 test('should keep the draft on 404 and remove the missing task from the board', async ({
   page,
+  request,
 }) => {
-  await page.route('**/api/tasks/106', (route) =>
-    route.fulfill({
-      status: 404,
-      json: {
-        statusCode: 404,
-        error: 'Not Found',
-        message: 'Task with ID 106 not found.',
-      },
-    }),
-  );
-  const actions = page.getByRole('button', { name: 'Actions for task T-106' });
+  const task = await setup(page, request);
+  const actions = page.getByRole('button', {
+    name: 'Actions for task T-' + task.id,
+  });
   await actions.click();
   await page.getByRole('menuitem', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
   const title = dialog.getByLabel('Title');
   await title.fill('My draft');
+  await deleteTask(request, task);
+  const missing = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH',
+  );
   const save = dialog.getByRole('button', { name: 'Save changes' });
   await save.click();
+  expect((await missing).status()).toBe(404);
   await expect(dialog.getByRole('alert')).toContainText(
     'deleted by another user',
   );

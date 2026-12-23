@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('should redirect to the tasks page', async ({ page }) => {
   await page.goto('/');

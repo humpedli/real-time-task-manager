@@ -1,24 +1,18 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import type { Task } from '@task-manager/contracts';
+import { createTask, expect, renameTask, test } from './fixtures';
 
-const task = {
-  id: 106,
-  title: 'Review shelf labels',
-  description: '',
-  status: 'TODO',
-  version: 7,
-  createdAt: '2026-12-19T10:00:00.000Z',
-  updatedAt: '2026-12-19T11:00:00.000Z',
-};
-
-test.beforeEach(async ({ page }) => {
-  await page.route('**/api/tasks', (route) =>
-    route.fulfill({ json: [task, { ...task, id: 107, title: 'Check stock' }] }),
-  );
+async function setup(page: Page, request: Page['request']) {
+  const task = await createTask(request, { title: 'Review shelf labels' });
+  const other = await createTask(request, { title: 'Check stock' });
   await page.goto('/tasks');
-});
+  return { task, other };
+}
 
-async function openDeleteDialog(page: Page) {
-  await page.getByRole('button', { name: 'Actions for task T-106' }).click();
+async function openDeleteDialog(page: Page, task: Task) {
+  await page
+    .getByRole('button', { name: 'Actions for task T-' + task.id })
+    .click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete task' });
   await expect(dialog).toContainText(task.title);
@@ -27,52 +21,45 @@ async function openDeleteDialog(page: Page) {
 
 test('should delete only the confirmed board task from both views', async ({
   page,
+  request: api,
 }) => {
-  await page.route('**/api/tasks/**', (route) =>
-    route.fulfill({ status: 204 }),
-  );
-  const dialog = await openDeleteDialog(page);
+  const { task, other } = await setup(page, api);
+  const dialog = await openDeleteDialog(page, task);
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
-  await openDeleteDialog(page);
+  await openDeleteDialog(page, task);
   const request = page.waitForRequest('**/api/tasks/**');
   await dialog.getByRole('button', { name: 'Delete' }).click();
   const deletion = await request;
   expect(deletion.method()).toBe('DELETE');
-  expect(deletion.url()).toMatch(/\/api\/tasks\/106\?version=7$/);
+  expect(deletion.url()).toBe(
+    new URL(`/api/tasks/${task.id}?version=${task.version}`, page.url()).href,
+  );
   await expect(dialog).toBeHidden();
   await expect(page.getByText(task.title)).toHaveCount(0);
   await expect(page.getByText('Check stock')).toBeVisible();
   await page.getByText('List', { exact: true }).click();
   await expect(
-    page.getByRole('row').filter({ hasText: 'T-107' }),
+    page.getByRole('row').filter({ hasText: 'T-' + other.id }),
   ).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'T-106' })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByRole('row').filter({ hasText: 'T-' + task.id }),
+  ).toHaveCount(0);
 });
 
 test('should show the latest task after a list delete conflict and require fresh confirmation', async ({
   page,
+  request: api,
 }) => {
-  await page.route(
-    '**/api/tasks/**',
-    (route) =>
-      route.fulfill({
-        status: 409,
-        json: {
-          statusCode: 409,
-          error: 'Conflict',
-          message: 'This task has been modified by another user.',
-          code: 'TASK_VERSION_CONFLICT',
-          currentTask: { ...task, title: 'Updated elsewhere', version: 8 },
-        },
-      }),
-    { times: 1 },
-  );
+  const { task } = await setup(page, api);
   await page.getByText('List', { exact: true }).click();
-  const dialog = await openDeleteDialog(page);
+  const dialog = await openDeleteDialog(page, task);
+  const updated = await renameTask(api, task, 'Updated elsewhere');
+  const conflict = page.waitForResponse(
+    (response) => response.request().method() === 'DELETE',
+  );
   await dialog.getByRole('button', { name: 'Delete' }).click();
+  expect((await conflict).status()).toBe(409);
   await expect(dialog.getByRole('alert')).toContainText(
     'modified by another user',
   );
@@ -80,17 +67,15 @@ test('should show the latest task after a list delete conflict and require fresh
   await dialog.getByText('Close', { exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(
-    page.getByRole('row').filter({ hasText: 'T-106' }),
+    page.getByRole('row').filter({ hasText: 'T-' + task.id }),
   ).toContainText('Updated elsewhere');
-  await page.route('**/api/tasks/**', (route) =>
-    route.fulfill({ status: 204 }),
-  );
-  await page.getByRole('button', { name: 'Actions for task T-106' }).click();
-  await page.getByRole('menuitem', { name: 'Delete' }).click();
-  await expect(dialog).toContainText('Updated elsewhere');
+  await openDeleteDialog(page, updated);
   const request = page.waitForRequest('**/api/tasks/**');
   await dialog.getByRole('button', { name: 'Delete' }).click();
-  expect((await request).url()).toMatch(/\/api\/tasks\/106\?version=8$/);
+  expect((await request).url()).toBe(
+    new URL(`/api/tasks/${updated.id}?version=${updated.version}`, page.url())
+      .href,
+  );
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Updated elsewhere')).toHaveCount(0);
 });

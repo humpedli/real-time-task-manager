@@ -1,23 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { createTask, expect, test } from './fixtures';
 
 test('should update empty states when dragging the last card out, back and across', async ({
   page,
+  request,
 }) => {
-  const task = {
-    id: 106,
-    title: 'Review shelf labels',
-    description: '',
-    status: 'TODO',
-    version: 1,
-    createdAt: '2026-12-19T10:00:00.000Z',
-    updatedAt: '2026-12-19T10:00:00.000Z',
-  };
-  await page.route('**/api/tasks', (route) => route.fulfill({ json: [task] }));
-  await page.route('**/api/tasks/106', (route) =>
-    route.fulfill({
-      json: { ...task, status: 'DONE', version: 2 },
-    }),
-  );
+  const task = await createTask(request, { title: 'Review shelf labels' });
   await page.goto('/tasks');
 
   const column = (name: string) =>
@@ -52,8 +39,15 @@ test('should update empty states when dragging the last card out, back and acros
   await done.getByRole('heading').first().hover();
   await expect(sourceEmpty).toBeVisible();
   const patch = page.waitForRequest((request) => request.method() === 'PATCH');
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH',
+  );
   await page.mouse.up();
-  expect((await patch).postDataJSON()).toEqual({ status: 'DONE', version: 1 });
+  expect((await saved).status()).toBe(200);
+  expect((await patch).postDataJSON()).toEqual({
+    status: 'DONE',
+    version: task.version,
+  });
   await expect(done.getByText(task.title)).toBeVisible();
   await expect(empty).toBeHidden();
   await expect(sourceEmpty).toBeVisible();
