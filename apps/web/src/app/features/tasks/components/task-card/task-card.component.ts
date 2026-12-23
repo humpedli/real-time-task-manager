@@ -4,10 +4,11 @@ import { TaskViewModel } from '../../models/task-view.model';
 import { Task } from '@task-manager/contracts';
 import { TaskActionsComponent } from '../task-actions/task-actions.component';
 import { TASK_DATE_FORMAT } from '../../config/task-date.config';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-task-card',
-  imports: [DatePipe, TaskActionsComponent],
+  imports: [DatePipe, TaskActionsComponent, RouterLink],
   templateUrl: './task-card.component.html',
   styleUrl: './task-card.component.scss',
 })

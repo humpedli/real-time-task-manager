@@ -60,11 +60,12 @@
             T-{{ task.id }}
           </span>
 
-          <span
-            class="max-md:line-clamp-3 wrap-anywhere font-semibold text-color"
+          <a
+            [routerLink]="['/tasks', task.id]"
+            class="hover:underline max-md:line-clamp-3 wrap-anywhere font-semibold text-color"
           >
             {{ task.title }}
-          </span>
+          </a>
 
           @if (task.description) {
             <p class="line-clamp-2 wrap-anywhere text-sm text-muted-color">
@@ -82,27 +83,10 @@
       </td>
 
       <td class="max-md:px-1">
-        <p-select
-          data-testid="task-status"
-          (ngModelChange)="statusChangeRequested.emit({ task, status: $event })"
-          [ariaLabel]="'Status of task T-' + task.id"
-          [disabled]="task.pending"
-          [loading]="task.pending"
-          [ngModel]="task.status"
-          [options]="statusOptions"
-          appendTo="body"
-          fluid
-          optionLabel="label"
-          optionValue="status"
-          size="small"
-        >
-          <ng-template #item #selectedItem let-option>
-            <div class="flex items-center gap-2">
-              <i [class]="option.icon" aria-hidden="true"></i>
-              <span>{{ option.label }}</span>
-            </div>
-          </ng-template>
-        </p-select>
+        <app-task-status-select
+          [item]="task"
+          (statusChangeRequested)="statusChangeRequested.emit($event)"
+        />
       </td>
 
       <td class="hidden lg:table-cell">

@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { TaskViewModel } from '../../models/task-view.model';
 import { TaskCardComponent } from './task-card.component';
@@ -16,6 +17,7 @@ describe('TaskCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideRouter([])],
       imports: [TaskCardComponent],
     }).compileComponents();
 
@@ -28,6 +30,7 @@ describe('TaskCardComponent', () => {
 
   it('should display the task details', () => {
     expect(element.textContent).toContain('T-106');
+    expect(element.querySelector('a')?.getAttribute('href')).toBe('/tasks/106');
 
     expect(element.querySelector('h3')?.textContent?.trim()).toBe(task.title);
 

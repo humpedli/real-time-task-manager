@@ -26,6 +26,7 @@ describe('TasksStore', () => {
   let events$: Subject<TaskWebSocketEvent>;
 
   const api = {
+    findOne: vi.fn<TasksApiService['findOne']>(),
     findAll: vi.fn<TasksApiService['findAll']>(),
     create: vi.fn<TasksApiService['create']>(),
     remove: vi.fn<TasksApiService['remove']>(),
@@ -57,6 +58,63 @@ describe('TasksStore', () => {
   describe('WebSocket events', () => {
     const other = { ...task, id: 105 };
     const updated = { ...task, version: 2, status: TaskStatus.DONE };
+
+    it('only tracks the requested task on a direct link', () => {
+      api.findOne.mockReturnValue(of(task));
+      store.loadOne(task.id);
+      events$.next({ event: TaskEvent.CREATED, data: other });
+      events$.next({ event: TaskEvent.UPDATED, data: updated });
+      connected$.next();
+
+      expect(store.tasks()).toEqual([{ ...updated, pending: false }]);
+      expect(api.findOne.mock.calls).toEqual([[task.id], [task.id]]);
+      expect(api.findAll).not.toHaveBeenCalled();
+    });
+
+    it('refreshes the whole list on reconnect while a detail is open', () => {
+      const removed = makeTask({ id: 107 });
+      const created = makeTask({ id: 108 });
+      loadTasks(task, other, removed);
+      api.findOne.mockReturnValue(of(other));
+      store.loadOne(other.id);
+      events$.next({ event: TaskEvent.UPDATED, data: updated });
+      expect(store.tasks()[0].version).toBe(updated.version);
+
+      const latest = { ...updated, version: 3, title: 'Changed offline' };
+      api.findAll.mockReturnValueOnce(of([created, latest, other]));
+      connected$.next();
+
+      expect(store.tasks()).toEqual([
+        { ...created, pending: false },
+        { ...latest, pending: false },
+        { ...other, pending: false },
+      ]);
+      expect(api.findAll).toHaveBeenCalledTimes(2);
+      expect(api.findOne).toHaveBeenCalledExactlyOnceWith(other.id);
+    });
+
+    it('ignores events and connections before the first page loads', () => {
+      events$.next({ event: TaskEvent.CREATED, data: other });
+      connected$.next();
+      expect(store.tasks()).toEqual([]);
+      expect(api.findAll).not.toHaveBeenCalled();
+      expect(api.findOne).not.toHaveBeenCalled();
+    });
+
+    it('tracks only the detail if the first list request was cancelled', () => {
+      const response = new Subject<Task[]>();
+      api.findAll.mockReturnValue(response);
+      store.load();
+      api.findOne.mockReturnValue(of(other));
+      store.loadOne(other.id);
+      events$.next({ event: TaskEvent.UPDATED, data: updated });
+      connected$.next();
+
+      expect(response.observed).toBe(false);
+      expect(store.tasks()).toEqual([{ ...other, pending: false }]);
+      expect(api.findAll).toHaveBeenCalledOnce();
+      expect(api.findOne).toHaveBeenCalledTimes(2);
+    });
 
     it('should prepend a newly created task', () => {
       loadTasks(other);
@@ -319,6 +377,25 @@ describe('TasksStore', () => {
       response.next(snapshot);
       response.complete();
     }
+
+    it('accepts all events while loading the first list after a direct link', () => {
+      api.findOne.mockReturnValue(of(other));
+      store.loadOne(other.id);
+      startLoad();
+
+      const created = makeTask({ id: 107 });
+      const deleted = makeTask({ id: 108 });
+      events$.next({ event: TaskEvent.CREATED, data: created });
+      events$.next({ event: TaskEvent.UPDATED, data: updated });
+      events$.next({ event: TaskEvent.DELETED, data: { id: deleted.id } });
+      finishLoad(task, other, deleted);
+
+      expect(store.tasks()).toEqual([
+        { ...created, pending: false },
+        { ...updated, pending: false },
+        { ...other, pending: false },
+      ]);
+    });
 
     it('should merge a WebSocket creation into the initial snapshot without another GET', () => {
       startLoad();
@@ -611,105 +688,69 @@ describe('TasksStore', () => {
     const status = TaskStatus.DONE;
     const saved = { ...task, status, version: 2 };
 
-    it('should defer both the pending status and API call until subscription', () => {
+    it('should show the move immediately and store the saved version on completion', () => {
       loadTasks(task);
       const response = new Subject<Task>();
       api.update.mockReturnValue(response);
 
-      const move$ = store.moveTask(task, status);
-      expect(api.update).not.toHaveBeenCalled();
-      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
-
-      const subscription = move$.subscribe();
+      store.moveTask(task, status);
       expect(api.update).toHaveBeenCalledExactlyOnceWith(task.id, {
         status,
         version: task.version,
       });
       expect(store.tasks()).toEqual([{ ...task, status, pending: true }]);
-      subscription.unsubscribe();
-    });
-
-    it('should clear the pending status on unsubscribe and ignore late responses', () => {
-      loadTasks(task);
-      const response = new Subject<Task>();
-      api.update.mockReturnValue(response);
-
-      const subscription = store.moveTask(task, status).subscribe();
-      expect(store.tasks()[0].pending).toBe(true);
-      subscription.unsubscribe();
-      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
-
-      response.next(saved);
-      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
-      expect(store.error()).toBeNull();
-    });
-
-    it('should emit the saved version and clear the pending status on completion', () => {
-      loadTasks(task);
-      const response = new Subject<Task>();
-      api.update.mockReturnValue(response);
-      const next = vi.fn();
-
-      store.moveTask(task, status).subscribe(next);
-      expect(next).not.toHaveBeenCalled();
-      expect(store.tasks()).toEqual([{ ...task, status, pending: true }]);
 
       response.next(saved);
       response.complete();
-      expect(next).toHaveBeenCalledExactlyOnceWith(saved);
       expect(store.tasks()).toEqual([{ ...saved, pending: false }]);
       expect(store.error()).toBeNull();
     });
 
-    it('should notify, roll back and retry on a new subscription', async () => {
+    it('should cancel pending moves when the store is destroyed', () => {
       loadTasks(task);
       const response = new Subject<Task>();
-      const error = new HttpErrorResponse({ status: 500 });
+      api.update.mockReturnValue(response);
+
+      store.moveTask(task, status);
+      expect(response.observed).toBe(true);
+      TestBed.resetTestingModule();
+
+      expect(response.observed).toBe(false);
+      expect(store.tasks()).toEqual([{ ...task, pending: false }]);
+    });
+
+    it('should notify, roll back and allow a retry after failure', () => {
+      loadTasks(task);
+      const response = new Subject<Task>();
       api.update.mockReturnValueOnce(response).mockReturnValueOnce(of(saved));
 
-      const move$ = store.moveTask(task, status);
-      const result = firstValueFrom(move$, { defaultValue: null });
-      expect(store.tasks()).toEqual([{ ...task, status, pending: true }]);
-
-      response.error(error);
-      await expect(result).resolves.toBeNull();
+      store.moveTask(task, status);
+      response.error(new HttpErrorResponse({ status: 500 }));
       expect(notifications.error).toHaveBeenCalledOnce();
       expect(store.tasks()).toEqual([{ ...task, pending: false }]);
       expect(store.error()).toBeNull();
 
-      await expect(firstValueFrom(move$)).resolves.toEqual(saved);
+      store.moveTask(task, status);
       expect(api.update).toHaveBeenCalledTimes(2);
       expect(store.tasks()).toEqual([{ ...saved, pending: false }]);
     });
 
-    it('should complete without emitting for a move to the current status', () => {
+    it('should ignore a move to the current status', () => {
       loadTasks(task);
-      const next = vi.fn();
-      const complete = vi.fn();
-
-      store.moveTask(task, task.status).subscribe({ next, complete });
-
-      expect(complete).toHaveBeenCalledTimes(1);
-      expect(next).not.toHaveBeenCalled();
+      store.moveTask(task, task.status);
       expect(api.update).not.toHaveBeenCalled();
       expect(store.tasks()).toEqual([{ ...task, pending: false }]);
     });
 
-    it('should check for a pending move at subscription time', () => {
+    it('should ignore another move while the same task is pending', () => {
       loadTasks(task);
       const response = new Subject<Task>();
       api.update.mockReturnValue(response);
-      const next = vi.fn();
-      const complete = vi.fn();
 
-      const first$ = store.moveTask(task, status);
-      const second$ = store.moveTask(task, TaskStatus.IN_PROGRESS);
-      first$.subscribe();
-      second$.subscribe({ next, complete });
+      store.moveTask(task, status);
+      store.moveTask(task, TaskStatus.IN_PROGRESS);
 
-      expect(complete).toHaveBeenCalledTimes(1);
-      expect(next).not.toHaveBeenCalled();
-      expect(api.update).toHaveBeenCalledTimes(1);
+      expect(api.update).toHaveBeenCalledOnce();
       expect(store.tasks()).toEqual([{ ...task, status, pending: true }]);
       response.complete();
     });
@@ -721,16 +762,14 @@ describe('TasksStore', () => {
       const second = new Subject<Task>();
       api.update.mockReturnValueOnce(first).mockReturnValueOnce(second);
 
-      const complete = vi.fn();
-      store.moveTask(task, status).subscribe();
-      store.moveTask(other, TaskStatus.IN_PROGRESS).subscribe({ complete });
+      store.moveTask(task, status);
+      store.moveTask(other, TaskStatus.IN_PROGRESS);
       expect(store.tasks()).toEqual([
         { ...task, status, pending: true },
         { ...other, status: TaskStatus.IN_PROGRESS, pending: true },
       ]);
 
       second.error(new Error('Network error'));
-      expect(complete).toHaveBeenCalledOnce();
       expect(notifications.error).toHaveBeenCalledOnce();
       expect(store.tasks()).toEqual([
         { ...task, status, pending: true },

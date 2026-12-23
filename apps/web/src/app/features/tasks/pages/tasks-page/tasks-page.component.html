@@ -33,7 +33,7 @@
         <app-task-board
           (editRequested)="taskDialog.set({ type: 'edit', task: $event })"
           (deleteRequested)="taskDialog.set({ type: 'delete', task: $event })"
-          (statusChangeRequested)="moveTask($event)"
+          (statusChangeRequested)="store.moveTask($event.task, $event.status)"
           [tasks]="filteredTasks()"
         />
       }
@@ -42,7 +42,7 @@
           <app-task-list
             (editRequested)="taskDialog.set({ type: 'edit', task: $event })"
             (deleteRequested)="taskDialog.set({ type: 'delete', task: $event })"
-            (statusChangeRequested)="moveTask($event)"
+            (statusChangeRequested)="store.moveTask($event.task, $event.status)"
             [tasks]="filteredTasks()"
           />
         }
@@ -50,24 +50,4 @@
     }
   }
 </div>
-
-@if (taskDialog(); as activeDialog) {
-  @switch (activeDialog.type) {
-    @case ('delete') {
-      @defer (on immediate) {
-        <app-task-delete-dialog
-          (closed)="taskDialog.set(null)"
-          [task]="activeDialog.task"
-        />
-      }
-    }
-    @default {
-      @defer (on immediate) {
-        <app-task-form-dialog
-          (closed)="taskDialog.set(null)"
-          [task]="activeDialog.type === 'edit' ? activeDialog.task : null"
-        />
-      }
-    }
-  }
-}
+<app-task-dialogs [(taskDialog)]="taskDialog" />

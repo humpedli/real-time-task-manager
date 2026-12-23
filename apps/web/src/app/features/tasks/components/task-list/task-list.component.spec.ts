@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TaskStatus } from '@task-manager/contracts';
@@ -21,6 +22,7 @@ describe('TaskListComponent', () => {
   };
 
   beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
     fixture = TestBed.createComponent(TaskListComponent);
     element = fixture.nativeElement;
   });
@@ -38,6 +40,7 @@ describe('TaskListComponent', () => {
     expect(element.textContent).not.toContain('No tasks');
     const row = element.querySelector('tbody tr');
     expect(row?.textContent).toContain('T-106');
+    expect(element.querySelector('a')?.getAttribute('href')).toBe('/tasks/106');
     expect(row?.textContent).toContain(task.title);
     expect(row?.textContent).toContain(task.description);
     expect(row?.querySelector('time')?.dateTime).toBe(task.updatedAt);

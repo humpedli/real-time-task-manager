@@ -1,0 +1,20 @@
+@if (taskDialog(); as activeDialog) {
+  @switch (activeDialog.type) {
+    @case ('delete') {
+      @defer (on immediate) {
+        <app-task-delete-dialog
+          (closed)="taskDialog.set(null)"
+          [task]="activeDialog.task"
+        />
+      }
+    }
+    @default {
+      @defer (on immediate) {
+        <app-task-form-dialog
+          (closed)="taskDialog.set(null)"
+          [task]="activeDialog.type === 'edit' ? activeDialog.task : null"
+        />
+      }
+    }
+  }
+}

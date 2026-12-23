@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { CdkDrag, CdkDropList } from '@angular/cdk/drag-drop';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
@@ -22,6 +23,7 @@ describe('TaskBoardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideRouter([])],
       imports: [TaskBoardComponent],
     }).compileComponents();
 
