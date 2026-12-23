@@ -88,6 +88,26 @@ describe('Tasks API with PostgreSQL', () => {
     return TaskSchema.parse(await response.json());
   }
 
+  it('rejects NUL characters before writing to PostgreSQL', async () => {
+    const task = await createTask();
+    for (const [method, endpoint, body] of [
+      ['POST', url, { title: 'a\0b' }],
+      [
+        'PATCH',
+        url + '/' + task.id,
+        { description: 'a\0b', version: task.version },
+      ],
+    ] as const) {
+      const response = await fetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      expect(response.status).toBe(400);
+    }
+    expect(await listTasks()).toEqual([task]);
+  });
+
   async function listTasks() {
     const response = await fetch(url);
     expect(response.status).toBe(200);

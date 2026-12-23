@@ -199,6 +199,12 @@ describe('TasksController', () => {
     });
 
     it.each([
+      { name: 'NUL in title', body: { title: 'a\0b' }, field: 'title' },
+      {
+        name: 'NUL in description',
+        body: { title: 'Valid', description: 'a\0b' },
+        field: 'description',
+      },
       {
         name: 'missing title',
         body: {},
@@ -324,6 +330,16 @@ describe('TasksController', () => {
     );
 
     it.each([
+      {
+        name: 'NUL in title',
+        body: { title: 'a\0b', version: 1 },
+        field: 'title',
+      },
+      {
+        name: 'NUL in description',
+        body: { title: 'Valid', description: 'a\0b', version: 1 },
+        field: 'description',
+      },
       {
         name: 'missing version',
         body: { title: 'Updated task' },
