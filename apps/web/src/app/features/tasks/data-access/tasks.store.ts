@@ -34,6 +34,7 @@ export class TasksStore {
   private readonly destroyRef = inject(DestroyRef);
 
   private loadSubscription?: Subscription;
+  private loadVersion = 0;
   private hasLoaded = false;
 
   // Prevent late responses and events from restoring deleted tasks.
@@ -69,12 +70,15 @@ export class TasksStore {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((message) => this.applyEvent(message));
 
+    // The page loads immediately, even if the socket is offline. Reload on
+    // the first connection too, in case we missed changes since that request.
     this.websocket.connected$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.load());
   }
 
   load(): void {
+    this.loadVersion++;
     this.loadSubscription?.unsubscribe();
 
     this._loading.set(!this.hasLoaded);
@@ -107,7 +111,22 @@ export class TasksStore {
   }
 
   create(request: CreateTaskRequest): Observable<Task> {
-    return this.api.create(request).pipe(tap((task) => this.applyTask(task)));
+    return defer(() => {
+      const loadVersionAtStart = this.loadVersion;
+
+      return this.api.create(request).pipe(
+        tap((task) => {
+          // A late POST response could bring back a deleted task.
+          // Reload if another load started while the POST was pending.
+          if (loadVersionAtStart !== this.loadVersion) {
+            this.load();
+            return;
+          }
+
+          this.applyTask(task);
+        }),
+      );
+    });
   }
 
   update(id: number, request: UpdateTaskRequest): Observable<Task> {
