@@ -71,15 +71,12 @@
     "@nx/eslint-plugin": "24.1.1",
     "@nx/js": "24.1.1",
     "@nx/nest": "^24.1.1",
-    "@nx/node": "24.1.1",
     "@nx/playwright": "24.1.1",
     "@nx/vitest": "24.1.1",
     "@nx/web": "24.1.1",
     "@nx/webpack": "24.1.1",
-    "@nx/workspace": "24.1.1",
     "@playwright/test": "^1.37.0",
     "@schematics/angular": "22.3.2",
-    "@swc/helpers": "~0.5.18",
     "@tailwindcss/postcss": "^4.3.5",
     "@testcontainers/postgresql": "^12.2.3",
     "@types/node": "^26.6.12",
@@ -104,5 +101,8 @@
     "webpack": "~5.110.0",
     "webpack-cli": "^7.0.0"
   },
-  "packageManager": "npm@12.2.3"
+  "packageManager": "npm@12.2.3",
+  "overrides": {
+    "minimatch@11.0.8": "11.0.10"
+  }
 }
