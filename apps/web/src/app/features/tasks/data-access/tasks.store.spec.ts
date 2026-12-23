@@ -495,6 +495,22 @@ describe('TasksStore', () => {
     const request = { title: task.title };
     const existing = { ...task, id: 105 };
 
+    it('should not restore a task deleted while offline when a late POST arrives after reconnect', async () => {
+      loadTasks();
+      const post = new Subject<Task>();
+      api.create.mockReturnValueOnce(post);
+      const result = firstValueFrom(store.create({ title: task.title }));
+
+      // Another user deleted the task before we reconnected.
+      api.findAll.mockReturnValue(of([]));
+      connected$.next();
+      post.next(task);
+
+      expect(await result).toEqual(task);
+      expect(store.tasks()).toEqual([]);
+      expect(api.findAll).toHaveBeenCalledTimes(3);
+    });
+
     it('should prepend the saved task only after the server responds', async () => {
       loadTasks(existing);
       const response = new Subject<Task>();

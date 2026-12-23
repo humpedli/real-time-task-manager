@@ -1,7 +1,7 @@
 import type { TaskViewModel } from '../models/task-view.model';
 import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, Observable, Subscription, tap } from 'rxjs';
+import { defer, finalize, Observable, Subscription, tap } from 'rxjs';
 import {
   CreateTaskRequest,
   Task,
@@ -26,6 +26,7 @@ export class TasksStore {
   private readonly destroyRef = inject(DestroyRef);
 
   private loadSubscription?: Subscription;
+  private loadVersion = 0;
   private taskId?: number;
   private hasLoadedList = false;
 
@@ -62,6 +63,8 @@ export class TasksStore {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((message) => this.applyEvent(message));
 
+    // The page loads immediately, even if the socket is offline. Reload on
+    // the first connection too, in case we missed changes since that request.
     this.websocket.connected$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.reload());
@@ -113,7 +116,7 @@ export class TasksStore {
 
   load(): void {
     this.taskId = undefined;
-
+    this.loadVersion++;
     this.loadSubscription?.unsubscribe();
 
     this._loading.set(!this.hasLoadedList);
@@ -146,7 +149,22 @@ export class TasksStore {
   }
 
   create(request: CreateTaskRequest): Observable<Task> {
-    return this.api.create(request).pipe(tap((task) => this.applyTask(task)));
+    return defer(() => {
+      const loadVersionAtStart = this.loadVersion;
+
+      return this.api.create(request).pipe(
+        tap((task) => {
+          // A late POST response could bring back a deleted task.
+          // Reload if another load started while the POST was pending.
+          if (loadVersionAtStart !== this.loadVersion) {
+            this.load();
+            return;
+          }
+
+          this.applyTask(task);
+        }),
+      );
+    });
   }
 
   update(id: number, request: UpdateTaskRequest): Observable<Task> {
