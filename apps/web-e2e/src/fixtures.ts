@@ -1,4 +1,4 @@
-import { expect, test as base, type APIRequestContext } from '@playwright/test';
+import { type APIRequestContext, expect, test as base } from '@playwright/test';
 import type { CreateTaskRequest, Task } from '@task-manager/contracts';
 
 export { expect };
@@ -13,9 +13,7 @@ export const test = base.extend<{ emptyBoard: void }>({
       const response = await request.get('/api/tasks');
       expect(response.status()).toBe(200);
       const tasks: Task[] = await response.json();
-      for (const task of tasks) {
-        await deleteTask(request, task);
-      }
+      await Promise.all(tasks.map((task) => deleteTask(request, task)));
       await use();
     },
     { auto: true },

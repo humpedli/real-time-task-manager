@@ -68,6 +68,7 @@ const existing = await response.json();
 if (existing.length > 0) {
   console.log('The board already has tasks. Nothing was added.');
 } else {
+  // Create tasks in order because the board sorts them by descending ID.
   for (const task of tasks) {
     const result = await fetch(url, {
       method: 'POST',
