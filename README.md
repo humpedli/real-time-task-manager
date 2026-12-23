@@ -2,6 +2,8 @@
 
 Create, edit and move tasks on a board or in a list. Everyone sees changes without refreshing the page.
 
+Everyone uses the same board. The app has no built-in login.
+
 ## Run the app
 
 Start Docker with Compose v2. From the project root, run:
@@ -42,18 +44,19 @@ Both commands leave the board unchanged if it already has tasks.
 
 ## How it works
 
-- **Frontend** (`apps/web`) uses Angular and PrimeNG. The board and list share one store. When you move a card, the store shows the new status right away and keeps the last saved status until the API responds.
-- **API** (`apps/api`) uses NestJS and TypeORM to store tasks in PostgreSQL. To update or delete a task, the ID and version must both match. The API returns `404` if the task is missing or `409` with the latest task if the version has changed.
-- **Live updates** use Socket.IO. The API sends a message when someone creates, edits or deletes a task. After a reconnect, the app loads the full list and keeps any newer changes that arrived while it was loading.
-- **Shared schemas** (`libs/contracts`) let the frontend and API check task data with the same Zod rules. The frontend also checks API responses and Socket.IO messages.
+The project uses an Nx monorepo with two applications and a shared library.
+
+- **Frontend** (`apps/web`) uses Angular and PrimeNG. The board and list share one store.
+- **API** (`apps/api`) uses NestJS and TypeORM to store tasks in PostgreSQL.
+- **Live updates** use Socket.IO to send task changes to all connected clients.
+- **Shared contracts** (`libs/contracts`) define task schemas, types and error responses.
 
 ## Design decisions and trade-offs
 
-- **Task versions** let two people edit the same task without locking it. The first save wins, even if each person changed a different field.
-- **Edit conflicts** appear when you save. Live updates leave your draft alone so you don’t lose what you typed. The app doesn’t merge edits, so you need to copy any changes you want to keep and reopen the task.
+- **Concurrent edits** use task versions to prevent users from overwriting each other’s changes. The first save wins, even if users edit different fields. The API returns `409` with the latest task if the version has changed, or `404` if the task was deleted. The app keeps your draft open but doesn’t merge changes automatically.
 - **Moving a card** updates the board right away. The store keeps pending moves separate from saved data. If a move fails, the board shows the latest known status, including any changes from other users.
 - **Reconnecting** reloads the full task list to catch up on missed changes. The server doesn’t need to store and replay events. For large boards, loading only the changes would reduce network traffic.
-- **One API instance** keeps the setup simple. Each instance sends live updates only to its own clients. To run several instances, they would need to share events through a Socket.IO adapter.
+- **One API instance** keeps the setup simple. Live updates only reach clients connected to that instance. To share updates across multiple instances, you can use the Socket.IO Redis adapter.
 - **Shared Zod schemas** keep validation rules in one place. TypeScript checks types during development, while Zod checks the actual data at runtime.
 - **[Automatic deployment](deploy/README.md)** keeps the demo up to date without a manual deploy for each release. The server checks GitHub every five minutes, so it doesn’t need an incoming SSH connection. A new release may take a few minutes to appear.
 
@@ -77,7 +80,7 @@ Use Node.js 26 and run `npm ci` from the project root. Start Docker for the inte
 
 ## Local settings
 
-The app has one shared board and no login. The default setup is for local use only.
+The default setup is for local use only. Before making the app available on the internet, use HTTPS and protect the entire site, including the API and Socket.IO, with a password. For example, you can set up HTTP Basic Auth with an `.htpasswd` file on your reverse proxy.
 
 ### Ports and database
 
