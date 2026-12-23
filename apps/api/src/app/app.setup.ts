@@ -4,12 +4,14 @@ import {
   INestApplication,
   StandardSchemaValidationPipe,
 } from '@nestjs/common';
+import { SameOriginIoAdapter } from './websocket/same-origin-io.adapter';
 import { ValidationError } from '@task-manager/contracts';
 
 export const API_PREFIX = 'api';
 
 export function setupApp(app: INestApplication): void {
   app.setGlobalPrefix(API_PREFIX);
+  app.useWebSocketAdapter(new SameOriginIoAdapter(app));
   app.useGlobalPipes(
     new StandardSchemaValidationPipe({
       exceptionFactory: (issues) =>
