@@ -23,4 +23,5 @@ Run npm and Nx commands from the repository root.
 
 - Run `npx nx test web` or `npx nx test api` for the affected application.
 - For shared contract changes, run `npx nx run-many -t lint test build -p web api`.
+- For API or database changes, run `npx nx test-integration api` (requires Docker).
 - For browser interactions, run `npx nx e2e web-e2e`.

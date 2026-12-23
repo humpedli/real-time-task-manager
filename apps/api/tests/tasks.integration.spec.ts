@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import {
   type Task,
+  TaskEvent,
   TaskSchema,
   TaskStatus,
   TaskVersionConflictSchema,
@@ -12,8 +13,17 @@ import {
   PostgreSqlContainer,
   type StartedPostgreSqlContainer,
 } from '@testcontainers/postgresql';
+import { io } from 'socket.io-client';
 import { DataSource } from 'typeorm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AppModule } from '../src/app/app.module';
 import { API_PREFIX, setupApp } from '../src/app/app.setup';
 import { TaskEntity } from '../src/app/tasks/task.entity';
@@ -97,6 +107,50 @@ describe('Tasks API with PostgreSQL', () => {
       method: 'DELETE',
     });
   }
+
+  it('reports healthy when the database is reachable', async () => {
+    const response = await fetch(new URL('health', url));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: 'ok' });
+  });
+
+  it('broadcasts each saved change to a WebSocket client in order', async () => {
+    const client = io(new URL(url).origin, {
+      transports: ['websocket'],
+      autoConnect: false,
+      reconnection: false,
+    });
+    const received = vi.fn();
+    client.onAny(received);
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        client.once('connect', resolve);
+        client.once('connect_error', reject);
+        client.connect();
+      });
+
+      const task = await createTask();
+      const response = await updateTask(task.id, {
+        version: task.version,
+        status: TaskStatus.DONE,
+      });
+      expect(response.status).toBe(200);
+      const updated = TaskSchema.parse(await response.json());
+      expect((await deleteTask(updated)).status).toBe(204);
+
+      await vi.waitFor(() => {
+        expect(received.mock.calls).toEqual([
+          [TaskEvent.CREATED, task],
+          [TaskEvent.UPDATED, updated],
+          [TaskEvent.DELETED, { id: task.id }],
+        ]);
+      });
+    } finally {
+      client.disconnect();
+    }
+  });
 
   it('persists the defaults in the migrated database', async () => {
     const task = await createTask();

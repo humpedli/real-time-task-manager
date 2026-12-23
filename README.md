@@ -29,12 +29,32 @@ Nx generates `apps/web/src/environment.generated.ts` before serving, building or
 
 Docker Compose passes the key as a build argument to the web stage. The key is visible in the compiled browser app and may appear in build metadata. After adding, changing or removing the key, rebuild with `docker compose up --build`.
 
-## Browser tests
+## Tests
 
-With Docker running and Node.js installed, run these commands from the repository root.
+With Node.js installed, run `npm ci` once from the repository root. Run the following commands from the same directory.
+
+### Unit tests
 
 ```sh
-npm ci
+npx nx test api
+npx nx test web
+```
+
+### API integration tests
+
+These tests require Docker. The application stack can stay stopped.
+
+```sh
+npx nx test-integration api
+```
+
+Testcontainers starts a temporary PostgreSQL instance and the API runs migrations against it. The tests cover task creation, updates, deletion, version conflicts, the health endpoint and Socket.IO broadcasts. The suite removes the container when it finishes.
+
+### Browser tests
+
+With Docker running, install the Playwright browsers and run the suite.
+
+```sh
 npx playwright install chromium firefox webkit
 npm run test:e2e
 ```

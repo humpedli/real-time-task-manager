@@ -36,7 +36,7 @@
       "defaultConfiguration": "development",
       "dependsOn": ["build"],
       "readyWhen": {
-        "signal": true
+        "url": "http://localhost:{env.PORT ?? 3000}/api/health"
       },
       "options": {
         "buildTarget": "api:build",
@@ -49,6 +49,13 @@
         "production": {
           "buildTarget": "api:build:production"
         }
+      }
+    },
+    "test-integration": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "vitest run --config apps/api/vitest.config.mts --mode integration"
       }
     }
   }
