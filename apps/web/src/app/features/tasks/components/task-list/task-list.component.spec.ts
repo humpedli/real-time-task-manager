@@ -6,19 +6,17 @@ import { vi } from 'vitest';
 import { TASK_STATUS_OPTIONS } from '../../config/task-status.config';
 import type { TaskViewModel } from '../../models/task-view.model';
 import { TaskListComponent } from './task-list.component';
+import { makeTask } from '../../testing/make-task';
 
 describe('TaskListComponent', () => {
   let fixture: ComponentFixture<TaskListComponent>;
   let element: HTMLElement;
 
   const task: TaskViewModel = {
-    id: 106,
-    title: 'Review shelf labels',
-    description: 'Check shelf labels for accuracy.',
-    status: TaskStatus.TODO,
-    version: 3,
-    createdAt: '2026-12-19T10:00:00.000Z',
-    updatedAt: '2026-12-19T11:00:00.000Z',
+    ...makeTask({
+      version: 3,
+      updatedAt: '2026-12-19T11:00:00.000Z',
+    }),
     pending: false,
   };
 
@@ -49,7 +47,9 @@ describe('TaskListComponent', () => {
     'should display the configured label for $status',
     async ({ status, label }) => {
       await setTasks([{ ...task, status }]);
-      expect(element.querySelector('p-select')?.textContent).toContain(label);
+      expect(
+        element.querySelector('[data-testid="task-status"]')?.textContent,
+      ).toContain(label);
     },
   );
 
@@ -57,11 +57,11 @@ describe('TaskListComponent', () => {
     const tasks = Object.freeze([{ ...task, id: 9 }, task]);
     await setTasks(tasks);
     const ids = () =>
-      Array.from(element.querySelectorAll('tbody td:first-child'), (cell) =>
+      Array.from(element.querySelectorAll('[data-testid="task-id"]'), (cell) =>
         cell.textContent.trim(),
       );
     expect(ids()).toEqual(['T-106', 'T-9']);
-    element.querySelector('th')?.click();
+    element.querySelector<HTMLElement>('[data-testid="sort-by-id"]')?.click();
     await fixture.whenStable();
     expect(ids()).toEqual(['T-9', 'T-106']);
     expect(tasks.map((item) => item.id)).toEqual([9, 106]);

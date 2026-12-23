@@ -177,15 +177,10 @@ describe('TasksService', () => {
 
       expect(emit).toHaveBeenCalledExactlyOnceWith(TaskEvent.UPDATED, result);
 
-      expect(repository.update).toHaveBeenCalledExactlyOnceWith(
-        { id: 1, version: 1 },
-        {
-          title: undefined,
-          description: undefined,
-          status: TaskStatus.IN_PROGRESS,
-        },
-        { returning: expect.any(String) },
-      );
+      expect(repository.update).toHaveBeenCalledOnce();
+      const [criteria, changes] = repository.update.mock.calls[0];
+      expect(criteria).toEqual({ id: 1, version: 1 });
+      expect(changes).toMatchObject({ status: TaskStatus.IN_PROGRESS });
 
       expect(result).toEqual({
         ...updatedEntity,

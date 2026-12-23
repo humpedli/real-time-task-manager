@@ -9,6 +9,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { TasksStore } from '../../data-access/tasks.store';
 import { TaskFormDialogComponent } from './task-form-dialog.component';
+import { makeTask } from '../../testing/make-task';
 
 describe('TaskFormDialogComponent', () => {
   let fixture: ComponentFixture<TaskFormDialogComponent>;
@@ -16,15 +17,7 @@ describe('TaskFormDialogComponent', () => {
   let title: HTMLInputElement;
   const create = vi.fn<TasksStore['create']>();
   const update = vi.fn<TasksStore['update']>();
-  const task: Task = {
-    id: 106,
-    title: 'Review shelf labels',
-    description: '',
-    status: TaskStatus.TODO,
-    version: 1,
-    createdAt: '2026-12-19T10:00:00.000Z',
-    updatedAt: '2026-12-19T10:00:00.000Z',
-  };
+  const task = makeTask({ description: '' });
 
   beforeEach(() => {
     create.mockReset();

@@ -18,6 +18,7 @@
         </h2>
 
         <span
+          data-testid="task-count"
           class="rounded-md bg-surface-200 px-2 py-0.5 text-xs font-medium text-muted-color"
         >
           {{ column.tasks.length }}
@@ -39,6 +40,7 @@
       }
 
       <div
+        data-testid="empty-column"
         class="empty-state rounded-lg border border-dashed border-surface-300 px-4 py-8 text-center text-sm text-muted-color"
       >
         No tasks

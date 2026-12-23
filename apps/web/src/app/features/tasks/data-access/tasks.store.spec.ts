@@ -13,6 +13,7 @@ import { TasksApiService } from './tasks-api.service';
 import type { TaskWebSocketEvent } from '../models/task-websocket-event.type';
 import { TasksWebSocketService } from './tasks-websocket.service';
 import { TasksStore } from './tasks.store';
+import { makeTask } from '../testing/make-task';
 
 describe('TasksStore', () => {
   let store: TasksStore;
@@ -31,15 +32,7 @@ describe('TasksStore', () => {
     update: vi.fn<TasksApiService['update']>(),
   };
 
-  const task: Task = {
-    id: 106,
-    title: 'Review shelf labels',
-    description: 'Check shelf labels for accuracy.',
-    status: TaskStatus.TODO,
-    version: 1,
-    createdAt: '2026-12-19T10:00:00.000Z',
-    updatedAt: '2026-12-19T10:00:00.000Z',
-  };
+  const task = makeTask();
 
   function loadTasks(...tasks: Task[]) {
     api.findAll.mockReturnValue(of(tasks));

@@ -1,21 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TaskStatus } from '@task-manager/contracts';
 import type { TaskViewModel } from '../../models/task-view.model';
 import { TaskCardComponent } from './task-card.component';
+import { makeTask } from '../../testing/make-task';
 
 describe('TaskCardComponent', () => {
   let fixture: ComponentFixture<TaskCardComponent>;
   let element: HTMLElement;
 
   const task: TaskViewModel = {
+    ...makeTask({
+      updatedAt: '2026-12-19T11:00:00.000Z',
+    }),
     pending: false,
-    id: 106,
-    title: 'Review shelf labels',
-    description: 'Check shelf labels for accuracy.',
-    status: TaskStatus.TODO,
-    version: 1,
-    createdAt: '2026-12-19T10:00:00.000Z',
-    updatedAt: '2026-12-19T11:00:00.000Z',
   };
 
   beforeEach(async () => {

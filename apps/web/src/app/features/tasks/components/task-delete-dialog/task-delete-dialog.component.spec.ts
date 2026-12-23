@@ -1,24 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { type Task, TaskStatus } from '@task-manager/contracts';
 import { Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { TasksStore } from '../../data-access/tasks.store';
 import { TaskDeleteDialogComponent } from './task-delete-dialog.component';
+import { makeTask } from '../../testing/make-task';
 
 describe('TaskDeleteDialogComponent', () => {
   let fixture: ComponentFixture<TaskDeleteDialogComponent>;
   let dialog: HTMLElement;
   const remove = vi.fn<TasksStore['remove']>();
-  const task: Task = {
-    id: 106,
-    title: 'Review shelf labels',
+  const task = makeTask({
     description: '',
-    status: TaskStatus.TODO,
     version: 7,
-    createdAt: '2026-12-19T10:00:00.000Z',
     updatedAt: '2026-12-19T11:00:00.000Z',
-  };
+  });
 
   beforeEach(async () => {
     remove.mockReset();

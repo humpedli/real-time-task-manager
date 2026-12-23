@@ -10,21 +10,14 @@ import { TaskToolbarComponent } from './components/task-toolbar/task-toolbar.com
 import { TasksApiService } from './data-access/tasks-api.service';
 import { TasksWebSocketService } from './data-access/tasks-websocket.service';
 import { TasksPageComponent } from './tasks-page.component';
+import { makeTask } from './testing/make-task';
 
 describe('TasksPageComponent', () => {
   let fixture: ComponentFixture<TasksPageComponent>;
   let element: HTMLElement;
   let connected$: Subject<void>;
   let toolbar: TaskToolbarComponent;
-  const task: Task = {
-    id: 106,
-    title: 'Review shelf labels',
-    description: 'Verify prices',
-    status: TaskStatus.TODO,
-    version: 1,
-    createdAt: '2026-12-19T10:00:00.000Z',
-    updatedAt: '2026-12-19T10:00:00.000Z',
-  };
+  const task = makeTask({ description: 'Verify prices' });
   const tasks: Task[] = [
     task,
     {

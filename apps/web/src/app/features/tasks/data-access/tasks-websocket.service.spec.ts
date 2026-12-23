@@ -1,22 +1,15 @@
 import { TestBed } from '@angular/core/testing';
-import { type Task, TaskEvent, TaskStatus } from '@task-manager/contracts';
+import { TaskEvent } from '@task-manager/contracts';
 import { Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { WebSocketService } from '../../../core/websocket';
 import { TasksWebSocketService } from './tasks-websocket.service';
+import { makeTask } from '../testing/make-task';
 
 describe('TasksWebSocketService', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  const task: Task = {
-    id: 106,
-    title: 'Review shelf labels',
-    description: '',
-    status: TaskStatus.TODO,
-    version: 1,
-    createdAt: '2026-12-19T10:00:00.000Z',
-    updatedAt: '2026-12-19T10:00:00.000Z',
-  };
+  const task = makeTask({ description: '' });
 
   it.each([
     { event: TaskEvent.CREATED, data: task, invalid: { id: task.id } },

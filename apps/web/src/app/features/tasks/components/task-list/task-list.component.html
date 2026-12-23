@@ -7,7 +7,12 @@
 >
   <ng-template #header>
     <tr>
-      <th class="hidden w-28 md:table-cell" pSortableColumn="id" scope="col">
+      <th
+        class="hidden w-28 md:table-cell"
+        data-testid="sort-by-id"
+        pSortableColumn="id"
+        scope="col"
+      >
         ID
         <p-sort-icon field="id" />
       </th>
@@ -44,6 +49,7 @@
   <ng-template #body let-task>
     <tr [class.opacity-60]="task.pending">
       <td
+        data-testid="task-id"
         class="hidden whitespace-nowrap text-sm font-medium text-muted-color md:table-cell"
       >
         T-{{ task.id }}
@@ -77,6 +83,7 @@
 
       <td class="max-md:px-1">
         <p-select
+          data-testid="task-status"
           (ngModelChange)="statusChangeRequested.emit({ task, status: $event })"
           [ariaLabel]="'Status of task T-' + task.id"
           [disabled]="task.pending"

@@ -12,20 +12,13 @@ import {
   type UpdateTaskRequest,
 } from '@task-manager/contracts';
 import { TasksApiService } from './tasks-api.service';
+import { makeTask } from '../testing/make-task';
 
 describe('TasksApiService', () => {
   let service: TasksApiService;
   let http: HttpTestingController;
 
-  const task: Task = {
-    id: 106,
-    title: 'Review shelf labels',
-    description: 'Check shelf labels for accuracy.',
-    status: TaskStatus.TODO,
-    version: 1,
-    createdAt: '2026-12-19T10:00:00.000Z',
-    updatedAt: '2026-12-19T10:00:00.000Z',
-  };
+  const task = makeTask();
 
   beforeEach(() => {
     TestBed.configureTestingModule({

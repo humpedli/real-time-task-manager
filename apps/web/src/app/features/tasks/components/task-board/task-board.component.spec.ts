@@ -6,20 +6,18 @@ import { TaskStatus } from '@task-manager/contracts';
 import { TASK_STATUS_CONFIG } from '../../config/task-status.config';
 import type { TaskViewModel } from '../../models/task-view.model';
 import { TaskBoardComponent } from './task-board.component';
+import { makeTask } from '../../testing/make-task';
 
 describe('TaskBoardComponent', () => {
   let fixture: ComponentFixture<TaskBoardComponent>;
   let element: HTMLElement;
 
   const task: TaskViewModel = {
+    ...makeTask({
+      id: 1,
+      updatedAt: '2026-12-19T11:00:00.000Z',
+    }),
     pending: false,
-    id: 1,
-    title: 'Review shelf labels',
-    description: 'Check shelf labels for accuracy.',
-    status: TaskStatus.TODO,
-    version: 1,
-    createdAt: '2026-12-19T10:00:00.000Z',
-    updatedAt: '2026-12-19T11:00:00.000Z',
   };
 
   beforeEach(async () => {
@@ -68,12 +66,14 @@ describe('TaskBoardComponent', () => {
     for (const status of Object.values(TaskStatus)) {
       const column = getColumn(status);
 
-      expect(column.querySelector('.empty-state')?.textContent?.trim()).toBe(
-        'No tasks',
-      );
-      expect(column.querySelector('header span')?.textContent?.trim()).toBe(
-        '0',
-      );
+      expect(
+        column
+          .querySelector('[data-testid="empty-column"]')
+          ?.textContent?.trim(),
+      ).toBe('No tasks');
+      expect(
+        column.querySelector('[data-testid="task-count"]')?.textContent?.trim(),
+      ).toBe('0');
       expect(column.querySelectorAll('app-task-card')).toHaveLength(0);
     }
   });
@@ -98,8 +98,12 @@ describe('TaskBoardComponent', () => {
     const todo = getColumn(TaskStatus.TODO);
     const done = getColumn(TaskStatus.DONE);
 
-    expect(todo.querySelector('header span')?.textContent?.trim()).toBe('2');
-    expect(done.querySelector('header span')?.textContent?.trim()).toBe('1');
+    expect(
+      todo.querySelector('[data-testid="task-count"]')?.textContent?.trim(),
+    ).toBe('2');
+    expect(
+      done.querySelector('[data-testid="task-count"]')?.textContent?.trim(),
+    ).toBe('1');
   });
 
   it('should move a task when its status changes', async () => {

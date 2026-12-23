@@ -13,7 +13,7 @@ test('should sort tasks by ID, title, update time and workflow status', async ({
   await page.goto('/tasks');
   await page.getByText('List', { exact: true }).click();
 
-  const ids = page.locator('tbody tr td:first-child');
+  const ids = page.getByTestId('task-id');
   await expect(ids).toHaveText([
     'T-' + stock.id,
     'T-' + audit.id,
@@ -107,7 +107,7 @@ test('should share search across views and remember the list-only status filter'
   const search = toolbar.getByRole('searchbox', { name: 'Search tasks' });
   const filter = toolbar.getByRole('combobox', { name: 'Filter by status' });
   const list = toolbar.getByText('List', { exact: true });
-  const ids = page.locator('tbody tr td:first-child');
+  const ids = page.getByTestId('task-id');
 
   await search.fill('shelf');
   await expect(page.getByRole('article')).toHaveCount(2);
@@ -126,7 +126,7 @@ test('should share search across views and remember the list-only status filter'
   await list.click();
   await expect(filter).toHaveText('Done');
   await expect(ids).toHaveText(['T-' + print.id]);
-  await toolbar.locator('[data-pc-section="clearicon"]').click();
+  await toolbar.getByTestId('clear-status-filter').click();
   await expect(ids).toHaveText(['T-' + print.id, 'T-' + task.id]);
   await search.clear();
   await expect(ids).toHaveText([
