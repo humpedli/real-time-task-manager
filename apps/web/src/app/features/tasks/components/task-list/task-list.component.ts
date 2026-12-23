@@ -5,7 +5,7 @@ import {
   TASK_STATUS_OPTIONS,
 } from '../../config/task-status.config';
 import type { TaskViewModel } from '../../models/task-view.model';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Task, TaskStatus } from '@task-manager/contracts';
 import { Select } from 'primeng/select';
 import { FormsModule } from '@angular/forms';
@@ -13,7 +13,14 @@ import { TaskActionsComponent } from '../task-actions/task-actions.component';
 
 @Component({
   selector: 'app-task-list',
-  imports: [TableModule, DatePipe, Select, FormsModule, TaskActionsComponent],
+  imports: [
+    TableModule,
+    DatePipe,
+    Select,
+    FormsModule,
+    TaskActionsComponent,
+    NgTemplateOutlet,
+  ],
   templateUrl: './task-list.component.html',
   styleUrl: './task-list.component.scss',
 })

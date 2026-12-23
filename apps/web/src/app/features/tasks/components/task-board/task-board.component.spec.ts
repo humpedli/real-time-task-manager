@@ -171,6 +171,16 @@ describe('TaskBoardComponent', () => {
       expect(moved).not.toHaveBeenCalled();
     });
 
+    it('should delay dragging only for touch input', async () => {
+      await setTasks([task]);
+      const card = fixture.debugElement.query(By.directive(CdkDrag));
+
+      expect(card.injector.get(CdkDrag).dragStartDelay).toEqual({
+        touch: 300,
+        mouse: 0,
+      });
+    });
+
     it.each([true, false])(
       'should set drag disabled to %s for the matching pending state',
       async (pending) => {

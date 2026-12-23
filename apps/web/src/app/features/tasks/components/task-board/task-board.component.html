@@ -8,14 +8,10 @@
       [cdkDropListData]="column.status"
       cdkDropList
       cdkDropListSortingDisabled
-      class="flex flex-col gap-3 min-w-0 rounded-xl bg-surface-100 p-4"
+      class="flex flex-col gap-3 min-w-0 rounded-xl bg-surface-200/50 p-4"
     >
       <header class="mb-1 flex items-center gap-2">
-        <i
-          [class]="column.icon"
-          aria-hidden="true"
-          class="text-muted-color"
-        ></i>
+        <i [class]="column.icon" aria-hidden="true"></i>
 
         <h2 class="text-base font-semibold">
           {{ column.label }}
@@ -37,6 +33,7 @@
           [class.cursor-grab]="!task.pending"
           [class.cursor-wait]="task.pending"
           [task]="task"
+          [cdkDragStartDelay]="{ touch: 300, mouse: 0 }"
           cdkDrag
         />
       }

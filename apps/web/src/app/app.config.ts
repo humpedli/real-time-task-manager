@@ -13,7 +13,23 @@ import { MessageService } from 'primeng/api';
 
 const AppPreset = definePreset(Aura, {
   semantic: {
-    primary: Aura.primitive?.indigo,
+    primary: {
+      ...Aura.primitive?.indigo,
+      color: '{primary.600}',
+      hoverColor: '{primary.700}',
+      activeColor: '{primary.800}',
+    },
+    text: {
+      mutedColor: '{surface.600}',
+      hoverMutedColor: '{surface.700}',
+    },
+  },
+  components: {
+    togglebutton: {
+      root: {
+        color: '{text.muted.color}',
+      },
+    },
   },
 });
 

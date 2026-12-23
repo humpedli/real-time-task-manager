@@ -68,7 +68,12 @@ export class TaskFormDialogComponent implements OnInit {
     {
       submission: {
         action: () => this.save(),
-        onInvalid: () => this.invalidSubmitAttempted.set(true),
+        onInvalid: (field) => {
+          this.invalidSubmitAttempted.set(true);
+
+          const firstError = field().errorSummary()[0];
+          firstError?.fieldTree().focusBoundControl();
+        },
       },
     },
   );

@@ -9,17 +9,17 @@ interface TaskStatusConfig {
 export const TASK_STATUS_CONFIG = {
   [TaskStatus.TODO]: {
     label: 'To do',
-    icon: 'pi pi-circle',
+    icon: 'pi pi-circle text-slate-500',
     order: 0,
   },
   [TaskStatus.IN_PROGRESS]: {
     label: 'In progress',
-    icon: 'pi pi-clock',
+    icon: 'pi pi-clock text-blue-600',
     order: 1,
   },
   [TaskStatus.DONE]: {
     label: 'Done',
-    icon: 'pi pi-check-circle',
+    icon: 'pi pi-check-circle text-green-700',
     order: 2,
   },
 } satisfies Record<TaskStatus, TaskStatusConfig>;

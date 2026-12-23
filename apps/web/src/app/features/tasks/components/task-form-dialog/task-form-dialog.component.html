@@ -30,7 +30,7 @@
     <!-- Title -->
     <div class="flex flex-col gap-2">
       <label class="font-medium" for="task-title">
-        Title <span class="text-red-500">*</span>
+        Title <span class="text-red-600">*</span>
       </label>
 
       <input
@@ -44,7 +44,7 @@
         placeholder="Enter task title"
       />
 
-      <small class="text-red-500" id="title-error">
+      <small class="text-red-600" id="title-error">
         @if (titleInvalid) {
           {{ title.errors()[0]?.message }}
         }
@@ -68,7 +68,7 @@
       ></textarea>
 
       <div class="flex items-start justify-between gap-2">
-        <small class="text-red-500" id="description-error">
+        <small class="text-red-600" id="description-error">
           @if (descriptionInvalid) {
             {{ description.errors()[0]?.message }}
           }

@@ -7,6 +7,7 @@
     optionLabel="label"
     optionValue="value"
     size="large"
+    class="*:bg-surface-200/50"
   >
     <ng-template #item let-option>
       <div class="flex items-center gap-2 px-2 py-1">
@@ -24,7 +25,7 @@
         (ngModelChange)="search.set($event)"
         [ngModel]="search()"
         aria-label="Search tasks"
-        class="w-full sm:w-72"
+        class="w-full sm:w-64 lg:w-72"
         pInputText
         pSize="large"
         placeholder="Search tasks"
