@@ -1,7 +1,7 @@
 import { inject, Service } from '@angular/core';
-import { WebsocketService } from '../../../core/websocket';
+import { WebSocketService } from '../../../core/websocket';
 import { filter, map, merge, Observable, tap } from 'rxjs';
-import { TaskWebsocketEvent } from '../models/task-websocket-event.type';
+import { TaskWebSocketEvent } from '../models/task-websocket-event.type';
 import { ZodType } from 'zod';
 import {
   TaskDeletedSchema,
@@ -10,18 +10,18 @@ import {
 } from '@task-manager/contracts';
 
 @Service()
-export class TasksWebsocketService {
-  private readonly websocket = inject(WebsocketService);
+export class TasksWebSocketService {
+  private readonly websocket = inject(WebSocketService);
 
   readonly connected$ = this.websocket.connected$;
 
-  readonly events$: Observable<TaskWebsocketEvent> = merge(
+  readonly events$: Observable<TaskWebSocketEvent> = merge(
     this.listen(TaskEvent.CREATED, TaskSchema),
     this.listen(TaskEvent.UPDATED, TaskSchema),
     this.listen(TaskEvent.DELETED, TaskDeletedSchema),
   );
 
-  private listen<TEvent extends TaskWebsocketEvent['event'], TData>(
+  private listen<TEvent extends TaskWebSocketEvent['event'], TData>(
     event: TEvent,
     schema: ZodType<TData>,
   ): Observable<{ event: TEvent; data: TData }> {

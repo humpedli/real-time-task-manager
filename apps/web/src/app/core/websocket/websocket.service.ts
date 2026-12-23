@@ -4,7 +4,7 @@ import { ConnectionStatus } from './connection-status.type';
 import { fromEvent, Observable } from 'rxjs';
 
 @Service()
-export class WebsocketService implements OnDestroy {
+export class WebSocketService implements OnDestroy {
   private readonly socket = io({
     transports: ['websocket'],
     autoConnect: false,

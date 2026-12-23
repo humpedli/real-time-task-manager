@@ -17,9 +17,9 @@
       </output>
 
       <app-task-actions
-        (edit)="edit.emit(task())"
+        (editRequested)="editRequested.emit(task())"
         (mousedown)="$event.stopPropagation()"
-        (remove)="remove.emit(task())"
+        (deleteRequested)="deleteRequested.emit(task())"
         (touchstart)="$event.stopPropagation()"
         [disabled]="task().pending"
         [taskId]="task().id"
@@ -42,7 +42,7 @@
   <footer class="text-xs text-muted-color">
     Updated
     <time [attr.datetime]="task().updatedAt">
-      {{ task().updatedAt | date: 'MMM d, HH:mm' }}
+      {{ task().updatedAt | date: dateFormat }}
     </time>
   </footer>
 </article>

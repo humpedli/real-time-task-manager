@@ -9,9 +9,11 @@ import {
 import { TasksStore } from './data-access/tasks.store';
 import { TaskBoardComponent } from './components/task-board/task-board.component';
 import { TaskListComponent } from './components/task-list/task-list.component';
-import { TaskView } from './models/task-view.type';
+import { TaskViewMode } from './models/task-view-mode.type';
 import { TaskToolbarComponent } from './components/task-toolbar/task-toolbar.component';
-import { Task, TaskStatus } from '@task-manager/contracts';
+import { filterTasks } from './utils/filter-tasks';
+import type { TaskStatusChange } from './models/task-status-change.type';
+import type { TaskStatus } from '@task-manager/contracts';
 import { ButtonDirective } from 'primeng/button';
 import { TaskFormDialogComponent } from './components/task-form-dialog/task-form-dialog.component';
 import { TaskDialog } from './models/task-dialog.type';
@@ -34,30 +36,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 })
 export class TasksPageComponent implements OnInit {
   protected readonly store = inject(TasksStore);
-  protected readonly view = signal<TaskView>('board');
+  protected readonly view = signal<TaskViewMode>('board');
   protected readonly search = signal('');
   protected readonly status = signal<TaskStatus | null>(null);
-  protected readonly filteredTasks = computed(() => {
-    const tasks = this.store.tasks();
-    const search = this.search().trim().toLowerCase();
-    const status = this.view() === 'list' ? this.status() : null;
-
-    if (!search && !status) {
-      return tasks;
-    }
-
-    return tasks.filter((task) => {
-      const matchesStatus = !status || task.status === status;
-
-      const matchesSearch =
-        !search ||
-        task.title.toLowerCase().includes(search) ||
-        task.description.toLowerCase().includes(search) ||
-        `t-${task.id}`.includes(search);
-
-      return matchesStatus && matchesSearch;
-    });
-  });
+  protected readonly filteredTasks = computed(() =>
+    filterTasks(
+      this.store.tasks(),
+      this.search(),
+      this.view() === 'list' ? this.status() : null,
+    ),
+  );
   protected readonly taskDialog = signal<TaskDialog | null>(null);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -65,7 +53,7 @@ export class TasksPageComponent implements OnInit {
     this.store.load();
   }
 
-  protected moveTask(task: Task, status: TaskStatus): void {
+  protected moveTask({ task, status }: TaskStatusChange): void {
     this.store
       .moveTask(task, status)
       .pipe(takeUntilDestroyed(this.destroyRef))

@@ -18,18 +18,19 @@ import {
   UpdateTaskRequest,
 } from '@task-manager/contracts';
 import { NotificationService } from '../../../core/notifications/notification.service';
+import { upsertTask } from '../utils/upsert-task';
 import { getTaskError } from '../utils/get-task-error';
 import { TasksApiService } from './tasks-api.service';
 import type { TaskViewModel } from '../models/task-view.model';
 import { HttpErrorResponse } from '@angular/common/http';
-import { TasksWebsocketService } from './tasks-websocket.service';
-import { TaskWebsocketEvent } from '../models/task-websocket-event.type';
+import { TasksWebSocketService } from './tasks-websocket.service';
+import { TaskWebSocketEvent } from '../models/task-websocket-event.type';
 
 @Service({ autoProvided: false })
 export class TasksStore {
   private readonly notifications = inject(NotificationService);
   private readonly api = inject(TasksApiService);
-  private readonly websocket = inject(TasksWebsocketService);
+  private readonly websocket = inject(TasksWebSocketService);
   private readonly destroyRef = inject(DestroyRef);
 
   private loadSubscription?: Subscription;
@@ -168,7 +169,7 @@ export class TasksStore {
     }
   }
 
-  private applyEvent(message: TaskWebsocketEvent): void {
+  private applyEvent(message: TaskWebSocketEvent): void {
     switch (message.event) {
       case TaskEvent.CREATED:
       case TaskEvent.UPDATED:
@@ -186,19 +187,7 @@ export class TasksStore {
       return;
     }
 
-    this._tasks.update((tasks) => {
-      const existing = tasks.find((task) => task.id === input.id);
-
-      if (!existing) {
-        return [input, ...tasks];
-      }
-
-      if (existing.version >= input.version) {
-        return tasks;
-      }
-
-      return tasks.map((task) => (task.id === input.id ? input : task));
-    });
+    this._tasks.update((tasks) => upsertTask(tasks, input));
   }
 
   private clearPendingStatus(id: number): void {

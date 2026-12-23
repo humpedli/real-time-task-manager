@@ -141,7 +141,7 @@ describe('TaskBoardComponent', () => {
     it('should emit the task and target status when dropped in another column', async () => {
       await setTasks([task]);
       const moved = vi.fn();
-      fixture.componentInstance.taskMoved.subscribe(moved);
+      fixture.componentInstance.statusChangeRequested.subscribe(moved);
 
       drop(TaskStatus.DONE);
 
@@ -154,7 +154,7 @@ describe('TaskBoardComponent', () => {
     it('should ignore drops in the original column', async () => {
       await setTasks([task]);
       const moved = vi.fn();
-      fixture.componentInstance.taskMoved.subscribe(moved);
+      fixture.componentInstance.statusChangeRequested.subscribe(moved);
 
       drop(task.status);
 
@@ -164,7 +164,7 @@ describe('TaskBoardComponent', () => {
     it('should ignore drops outside the target column', async () => {
       await setTasks([task]);
       const moved = vi.fn();
-      fixture.componentInstance.taskMoved.subscribe(moved);
+      fixture.componentInstance.statusChangeRequested.subscribe(moved);
 
       drop(TaskStatus.DONE, false);
 

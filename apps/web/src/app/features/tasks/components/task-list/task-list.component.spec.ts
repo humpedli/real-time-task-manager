@@ -70,7 +70,7 @@ describe('TaskListComponent', () => {
   it('should emit the new status with the original task version', async () => {
     await setTasks([task]);
     const moved = vi.fn();
-    fixture.componentInstance.taskMoved.subscribe(moved);
+    fixture.componentInstance.statusChangeRequested.subscribe(moved);
     fixture.debugElement
       .query(By.directive(Select))
       .triggerEventHandler('ngModelChange', TaskStatus.DONE);

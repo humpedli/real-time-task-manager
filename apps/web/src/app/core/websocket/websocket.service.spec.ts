@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { Socket } from 'socket.io-client';
-import { WebsocketService } from './websocket.service';
+import { WebSocketService } from './websocket.service';
 
-describe('WebsocketService', () => {
-  let service: WebsocketService;
+describe('WebSocketService', () => {
+  let service: WebSocketService;
   let socket: Socket;
 
   function emit(event: string, data?: unknown) {
@@ -13,7 +13,7 @@ describe('WebsocketService', () => {
 
   beforeEach(() => {
     const connect = vi.spyOn(Socket.prototype, 'connect').mockReturnThis();
-    service = TestBed.inject(WebsocketService);
+    service = TestBed.inject(WebSocketService);
     const client = connect.mock.contexts[0];
     if (!(client instanceof Socket)) throw new Error('Socket did not connect');
     socket = client;

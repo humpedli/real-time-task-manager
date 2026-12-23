@@ -6,10 +6,12 @@ import {
 } from '../../config/task-status.config';
 import type { TaskViewModel } from '../../models/task-view.model';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Task, TaskStatus } from '@task-manager/contracts';
+import type { Task } from '@task-manager/contracts';
 import { Select } from 'primeng/select';
 import { FormsModule } from '@angular/forms';
 import { TaskActionsComponent } from '../task-actions/task-actions.component';
+import type { TaskStatusChange } from '../../models/task-status-change.type';
+import { TASK_DATE_FORMAT } from '../../config/task-date.config';
 
 @Component({
   selector: 'app-task-list',
@@ -27,10 +29,12 @@ import { TaskActionsComponent } from '../task-actions/task-actions.component';
 export class TaskListComponent {
   readonly tasks = input.required<readonly TaskViewModel[]>();
 
-  readonly taskMoved = output<{ task: Task; status: TaskStatus }>();
+  readonly statusChangeRequested = output<TaskStatusChange>();
 
-  readonly edit = output<Task>();
-  readonly remove = output<Task>();
+  readonly editRequested = output<Task>();
+  readonly deleteRequested = output<Task>();
+
+  protected readonly dateFormat = TASK_DATE_FORMAT;
 
   protected readonly statusOptions = TASK_STATUS_OPTIONS;
 

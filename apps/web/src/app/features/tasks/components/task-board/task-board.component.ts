@@ -9,6 +9,7 @@ import {
   CdkDropListGroup,
 } from '@angular/cdk/drag-drop';
 import { Task, TaskStatus } from '@task-manager/contracts';
+import type { TaskStatusChange } from '../../models/task-status-change.type';
 
 @Component({
   selector: 'app-task-board',
@@ -19,10 +20,10 @@ import { Task, TaskStatus } from '@task-manager/contracts';
 export class TaskBoardComponent {
   readonly tasks = input.required<readonly TaskViewModel[]>();
 
-  readonly taskMoved = output<{ task: Task; status: TaskStatus }>();
+  readonly statusChangeRequested = output<TaskStatusChange>();
 
-  readonly edit = output<Task>();
-  readonly remove = output<Task>();
+  readonly editRequested = output<Task>();
+  readonly deleteRequested = output<Task>();
 
   protected readonly columns = computed(() => {
     const tasks = this.tasks();
@@ -43,7 +44,7 @@ export class TaskBoardComponent {
       return;
     }
 
-    this.taskMoved.emit({
+    this.statusChangeRequested.emit({
       task: event.item.data,
       status: event.container.data,
     });

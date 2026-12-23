@@ -1,4 +1,4 @@
-import { WebsocketService } from '../../core/websocket';
+import { WebSocketService } from '../../core/websocket';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HeaderComponent } from './header.component';
 
@@ -10,7 +10,7 @@ describe('HeaderComponent', () => {
     await TestBed.configureTestingModule({
       providers: [
         {
-          provide: WebsocketService,
+          provide: WebSocketService,
           useValue: { connectionStatus: () => 'connected' },
         },
       ],

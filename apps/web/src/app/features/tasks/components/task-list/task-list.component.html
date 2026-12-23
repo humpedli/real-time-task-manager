@@ -70,14 +70,14 @@
             [attr.datetime]="task.updatedAt"
             class="text-xs text-muted-color lg:hidden"
           >
-            {{ task.updatedAt | date: 'MMM d, HH:mm' }}
+            {{ task.updatedAt | date: dateFormat }}
           </time>
         </div>
       </td>
 
       <td class="max-md:px-1">
         <p-select
-          (ngModelChange)="taskMoved.emit({ task, status: $event })"
+          (ngModelChange)="statusChangeRequested.emit({ task, status: $event })"
           [ariaLabel]="'Status of task T-' + task.id"
           [disabled]="task.pending"
           [loading]="task.pending"
@@ -100,14 +100,14 @@
 
       <td class="hidden lg:table-cell">
         <time [attr.datetime]="task.updatedAt" class="text-sm text-muted-color">
-          {{ task.updatedAt | date: 'MMM d, HH:mm' }}
+          {{ task.updatedAt | date: dateFormat }}
         </time>
       </td>
 
       <td class="max-md:px-1">
         <app-task-actions
-          (edit)="edit.emit(task)"
-          (remove)="remove.emit(task)"
+          (editRequested)="editRequested.emit(task)"
+          (deleteRequested)="deleteRequested.emit(task)"
           [disabled]="task.pending"
           [taskId]="task.id"
         />

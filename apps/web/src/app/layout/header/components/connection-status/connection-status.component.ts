@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ConnectionStatus, WebsocketService } from '../../../../core/websocket';
+import { ConnectionStatus, WebSocketService } from '../../../../core/websocket';
 
 const CONNECTION_STATUS_CONFIG = {
   connecting: {
@@ -27,7 +27,7 @@ const CONNECTION_STATUS_CONFIG = {
   styleUrl: './connection-status.component.scss',
 })
 export class ConnectionStatusComponent {
-  private readonly websocket = inject(WebsocketService);
+  private readonly websocket = inject(WebSocketService);
 
   protected readonly status = computed(
     () => CONNECTION_STATUS_CONFIG[this.websocket.connectionStatus()],

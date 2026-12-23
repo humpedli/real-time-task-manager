@@ -13,19 +13,19 @@ export class TaskActionsComponent {
   readonly taskId = input.required<number>();
   readonly disabled = input(false);
 
-  readonly edit = output<void>();
-  readonly remove = output<void>();
+  readonly editRequested = output<void>();
+  readonly deleteRequested = output<void>();
 
   protected readonly items: MenuItem[] = [
     {
       label: 'Edit',
       icon: 'pi pi-pencil',
-      command: () => this.edit.emit(),
+      command: () => this.editRequested.emit(),
     },
     {
       label: 'Delete',
       icon: 'pi pi-trash',
-      command: () => this.remove.emit(),
+      command: () => this.deleteRequested.emit(),
     },
   ];
 }

@@ -4,7 +4,7 @@ import {
   type TaskDeleted,
 } from '@task-manager/contracts';
 
-export type TaskWebsocketEvent =
+export type TaskWebSocketEvent =
   | { event: typeof TaskEvent.CREATED; data: Task }
   | { event: typeof TaskEvent.UPDATED; data: Task }
   | { event: typeof TaskEvent.DELETED; data: TaskDeleted };

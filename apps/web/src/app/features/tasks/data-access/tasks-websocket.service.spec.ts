@@ -2,10 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { type Task, TaskEvent, TaskStatus } from '@task-manager/contracts';
 import { Subject } from 'rxjs';
 import { vi } from 'vitest';
-import { WebsocketService } from '../../../core/websocket';
-import { TasksWebsocketService } from './tasks-websocket.service';
+import { WebSocketService } from '../../../core/websocket';
+import { TasksWebSocketService } from './tasks-websocket.service';
 
-describe('TasksWebsocketService', () => {
+describe('TasksWebSocketService', () => {
   afterEach(() => vi.restoreAllMocks());
 
   const task: Task = {
@@ -37,7 +37,7 @@ describe('TasksWebsocketService', () => {
       TestBed.configureTestingModule({
         providers: [
           {
-            provide: WebsocketService,
+            provide: WebSocketService,
             useValue: { on: (name: string) => streams[name] },
           },
         ],
@@ -47,7 +47,7 @@ describe('TasksWebsocketService', () => {
         .mockImplementation(() => undefined);
       const receive = vi.fn();
       const subscription = TestBed.inject(
-        TasksWebsocketService,
+        TasksWebSocketService,
       ).events$.subscribe(receive);
       streams[event].next(invalid);
       expect(receive).not.toHaveBeenCalled();

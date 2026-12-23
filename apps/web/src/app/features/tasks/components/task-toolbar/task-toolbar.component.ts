@@ -1,6 +1,6 @@
 import { Component, model } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { TaskView } from '../../models/task-view.type';
+import type { TaskViewMode } from '../../models/task-view-mode.type';
 import { SelectButton } from 'primeng/selectbutton';
 import { TaskStatus } from '@task-manager/contracts';
 import { TASK_STATUS_OPTIONS } from '../../config/task-status.config';
@@ -16,7 +16,7 @@ import { Select } from 'primeng/select';
   styleUrl: './task-toolbar.component.scss',
 })
 export class TaskToolbarComponent {
-  readonly view = model.required<TaskView>();
+  readonly view = model.required<TaskViewMode>();
   readonly search = model.required<string>();
   readonly status = model.required<TaskStatus | null>();
 
@@ -25,5 +25,5 @@ export class TaskToolbarComponent {
   protected readonly viewOptions = [
     { label: 'Board', value: 'board', icon: 'pi pi-th-large' },
     { label: 'List', value: 'list', icon: 'pi pi-list' },
-  ] satisfies { label: string; value: TaskView; icon: string }[];
+  ] satisfies { label: string; value: TaskViewMode; icon: string }[];
 }

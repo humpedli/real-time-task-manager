@@ -31,18 +31,18 @@
     @switch (view()) {
       @case ('board') {
         <app-task-board
-          (edit)="taskDialog.set({ type: 'edit', task: $event })"
-          (remove)="taskDialog.set({ type: 'delete', task: $event })"
-          (taskMoved)="moveTask($event.task, $event.status)"
+          (editRequested)="taskDialog.set({ type: 'edit', task: $event })"
+          (deleteRequested)="taskDialog.set({ type: 'delete', task: $event })"
+          (statusChangeRequested)="moveTask($event)"
           [tasks]="filteredTasks()"
         />
       }
       @case ('list') {
         @defer (on immediate) {
           <app-task-list
-            (edit)="taskDialog.set({ type: 'edit', task: $event })"
-            (remove)="taskDialog.set({ type: 'delete', task: $event })"
-            (taskMoved)="moveTask($event.task, $event.status)"
+            (editRequested)="taskDialog.set({ type: 'edit', task: $event })"
+            (deleteRequested)="taskDialog.set({ type: 'delete', task: $event })"
+            (statusChangeRequested)="moveTask($event)"
             [tasks]="filteredTasks()"
           />
         }

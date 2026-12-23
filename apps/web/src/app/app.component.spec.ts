@@ -1,5 +1,5 @@
 import { EMPTY } from 'rxjs';
-import { WebsocketService } from './core/websocket';
+import { WebSocketService } from './core/websocket';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
@@ -14,7 +14,7 @@ describe('AppComponent', () => {
         provideRouter(appRoutes),
         MessageService,
         {
-          provide: WebsocketService,
+          provide: WebSocketService,
           useValue: {
             connectionStatus: () => 'connected',
             connected$: EMPTY,

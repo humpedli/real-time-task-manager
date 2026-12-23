@@ -10,8 +10,8 @@ import {
 } from '@task-manager/contracts';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { TasksApiService } from './tasks-api.service';
-import type { TaskWebsocketEvent } from '../models/task-websocket-event.type';
-import { TasksWebsocketService } from './tasks-websocket.service';
+import type { TaskWebSocketEvent } from '../models/task-websocket-event.type';
+import { TasksWebSocketService } from './tasks-websocket.service';
 import { TasksStore } from './tasks.store';
 
 describe('TasksStore', () => {
@@ -22,7 +22,7 @@ describe('TasksStore', () => {
     warn: vi.fn<NotificationService['warn']>(),
     error: vi.fn<NotificationService['error']>(),
   };
-  let events$: Subject<TaskWebsocketEvent>;
+  let events$: Subject<TaskWebSocketEvent>;
 
   const api = {
     findAll: vi.fn<TasksApiService['findAll']>(),
@@ -49,12 +49,12 @@ describe('TasksStore', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     connected$ = new Subject<void>();
-    events$ = new Subject<TaskWebsocketEvent>();
+    events$ = new Subject<TaskWebSocketEvent>();
     TestBed.configureTestingModule({
       providers: [
         TasksStore,
         { provide: NotificationService, useValue: notifications },
-        { provide: TasksWebsocketService, useValue: { events$, connected$ } },
+        { provide: TasksWebSocketService, useValue: { events$, connected$ } },
         { provide: TasksApiService, useValue: api },
       ],
     });

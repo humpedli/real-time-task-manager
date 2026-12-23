@@ -8,7 +8,7 @@ import { TaskBoardComponent } from './components/task-board/task-board.component
 import { vi } from 'vitest';
 import { TaskToolbarComponent } from './components/task-toolbar/task-toolbar.component';
 import { TasksApiService } from './data-access/tasks-api.service';
-import { TasksWebsocketService } from './data-access/tasks-websocket.service';
+import { TasksWebSocketService } from './data-access/tasks-websocket.service';
 import { TasksPageComponent } from './tasks-page.component';
 
 describe('TasksPageComponent', () => {
@@ -54,7 +54,7 @@ describe('TasksPageComponent', () => {
       providers: [
         MessageService,
         {
-          provide: TasksWebsocketService,
+          provide: TasksWebSocketService,
           useValue: { events$: EMPTY, connected$ },
         },
         { provide: TasksApiService, useValue: { findAll, update } },
@@ -118,7 +118,7 @@ describe('TasksPageComponent', () => {
         By.directive(TaskBoardComponent),
       ).componentInstance;
 
-      board.taskMoved.emit({ task, status: TaskStatus.DONE });
+      board.statusChangeRequested.emit({ task, status: TaskStatus.DONE });
       await fixture.whenStable();
 
       expect(toast).toHaveBeenCalledExactlyOnceWith({
