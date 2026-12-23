@@ -81,4 +81,6 @@ The app may show a license notice if you don’t have a PrimeUI key. See the [li
 
 ## AI assistance
 
-I used OpenAI Codex to write and review code, refactor it, add tests and write documentation. For example, I used it to reproduce a bug where a late API response could bring back a deleted task after a reconnect. I also used it to test the fix.
+I used OpenAI Codex extensively throughout development, including implementation, code review, refactoring, testing and documentation. I made the final technical decisions and reviewed the generated code.
+
+For example, I used Codex to reproduce a bug where a late API response could bring back a deleted task after a reconnect, and to test the fix.
