@@ -92,6 +92,32 @@ describe('TasksService', () => {
     });
   });
 
+  describe('findOne', () => {
+    it('should return an empty array when no tasks exist', async () => {
+      repository.findOneBy.mockResolvedValue(null);
+
+      await expect(service.findOne(1)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('should request task and map it', async () => {
+      repository.findOneBy.mockResolvedValue(savedEntity);
+
+      const result = await service.findOne(1);
+
+      expect(emit).not.toHaveBeenCalled();
+      expect(repository.findOneBy).toHaveBeenCalledExactlyOnceWith({ id: 1 });
+
+      expect(result).toEqual({
+        ...savedEntity,
+        createdAt: savedEntity.createdAt.toISOString(),
+        updatedAt: savedEntity.updatedAt.toISOString(),
+      });
+    });
+  });
+
   describe('create', () => {
     it('should not emit an event if the database save fails', async () => {
       const error = new Error('Database error');
