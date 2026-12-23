@@ -91,6 +91,22 @@ logrotate -d /etc/logrotate.d/task-manager
 
 Make sure logrotate is scheduled to run automatically.
 
+## Demo data
+
+Run once from the deployment directory to add 11 demo tasks to an empty board.
+The script skips boards that already contain tasks. Deployment never runs it automatically.
+
+```bash
+(
+  set -e
+  export VERSION="$(cat .deployed-version)"
+  seed=$(mktemp)
+  trap 'rm -f "$seed"' EXIT
+  curl -fsS --max-time 30 "https://raw.githubusercontent.com/humpedli/real-time-task-manager/refs/tags/$VERSION/tools/seed-demo.mjs" -o "$seed"
+  docker compose --env-file .env -f compose.production.yaml exec -T api node --input-type=module < "$seed"
+)
+```
+
 ## Failed deployments
 
 A new version is only recorded after all services pass their health checks.
